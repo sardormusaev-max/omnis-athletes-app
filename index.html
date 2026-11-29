@@ -236,6 +236,7 @@ async function renderHome() {
       ${lastRejected && lastRejected.reject_reason ? `<div style="background:#4A1620;border-radius:14px;padding:10px 12px;font-size:13px;color:#FFD0D4">Заказ №${lastRejected.order_no} отклонён: ${esc(lastRejected.reject_reason)}</div>` : ""}
       <button class="btn" style="background:#fff;color:var(--dark)" id="toCat">${cartN ? "Продолжить сборку" : "Открыть каталог"}</button>
     </section>
+    ${S.homeShort ? `<button class="btn btn-light" onclick="addHome()">📲 Иконка OMNIS Box на экран телефона</button>` : ""}
     ${active.map((o) => `<section class="card" style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Заказ №${o.order_no}</b>${badge(o.status)}</div>${boxStatusText(o)}
       ${o.status === "shipped" ? `<button class="btn btn-dark" data-got="${o.id}">${ic("check", "#fff")} Я получил</button>` : ""}</section>`).join("")}
     <section class="card"><h2 class="h" style="font-size:24px;margin-bottom:6px">Мои заказы</h2>
@@ -638,12 +639,21 @@ function closeZoom(silent) { if (!LB) return false; LB.remove(); LB = null; if (
 document.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest("[data-zoom]"); if (t) { e.preventDefault(); e.stopPropagation(); openZoom(t.dataset.zoom, t) } }, true);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && LB) closeZoom() });
 
+// ярлык Mini App на экране телефона (Telegram 8.0+): кнопка видна, пока ярлыка нет
+function checkHome() {
+  try {
+    if (!tg || !tg.isVersionAtLeast || !tg.isVersionAtLeast("8.0") || !tg.checkHomeScreenStatus) return;
+    tg.checkHomeScreenStatus((st) => { const want = st === "missed" || st === "unknown"; if (want !== !!S.homeShort) { S.homeShort = want; if (S.view === "home") render() } });
+    tg.onEvent("homeScreenAdded", () => { S.homeShort = false; if (S.view === "home") render() });
+  } catch (e) {}
+}
+function addHome() { try { tg.addToHomeScreen() } catch (e) {} }
 async function boot() {
   if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor("#111F32"); tg.setBackgroundColor("#ECECEC") } catch (e) {} tg.BackButton.onClick(onBack) }
   if (!tg || !tg.initData) { $("#app").innerHTML = `<div class="center"><h1 class="h" style="font-size:30px">Откройте через Telegram</h1><p class="muted" style="margin:0">OMNIS Box работает внутри бота @omnis_athletes_bot.</p></div>`; return }
   try {
     const r = await api("init");
-    if (r.role === "athlete") { S.role = "athlete"; S.me = r; S.view = "home"; try { await loadCatalog() } catch (e) {} render(); return }
+    if (r.role === "athlete") { S.role = "athlete"; S.me = r; S.view = "home"; try { await loadCatalog() } catch (e) {} render(); checkHome(); return }
     if (r.role === "owner" || r.role === "ops") { S.role = r.role; S.me = r; S.view = "orders"; S.filter = r.role === "owner" ? "new" : "approved"; try { await loadCatalog() } catch (e) {} render(); return }
     renderClaim();
   } catch (e) { $("#app").innerHTML = errBox(e.status === 401 ? "Сессия устарела. Закройте и снова откройте приложение." : "Не удалось загрузить данные.") }
