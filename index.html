@@ -431,10 +431,11 @@ function billzLine(o) {
 function orderCardStaff(o, owner) {
   const deliv = o.delivery_type === "bts" ? `BTS · ${esc(o.city || "")}${o.bts_branch ? `, ${esc(o.bts_branch)}` : ""}` : `Ташкент · ${esc(o.address || "")}`;
   const acts = [];
-  if (owner && o.status === "new") acts.push(`<button class="btn btn-navy" data-act="approve" data-id="${o.id}">${ic("check", "#fff")} Подтвердить</button>`, `<button class="btn btn-light" data-act="reject" data-id="${o.id}" style="color:var(--bad)">Отклонить</button>`);
+  if (owner && o.status === "new") acts.push(`<button class="btn btn-navy" data-act="approve" data-id="${o.id}">${ic("check", "#fff")} Подтвердить</button>`, `<button class="btn btn-light" data-act="edit" data-id="${o.id}">✏️ Изменить состав</button>`, `<button class="btn btn-light" data-act="reject" data-id="${o.id}" style="color:var(--bad)">Отклонить</button>`);
   if (!owner && o.status === "new") acts.push(`<div class="sm muted" style="text-align:center;padding:4px">Ждёт подтверждения руководителя</div>`);
   if (o.status === "approved") acts.push(`<button class="btn btn-dark" data-act="pack" data-id="${o.id}">Собран</button>`);
   if (o.status === "approved" || o.status === "packed") acts.push(`<button class="btn btn-navy" data-act="ship" data-id="${o.id}">${o.delivery_type === "bts" ? "Отправлен BTS" : "Передан курьеру"}</button>`);
+  if (o.status === "approved" || o.status === "packed") acts.push(`<button class="btn btn-light" data-act="return" data-id="${o.id}">↩️ Вернуть на доработку</button>`);
   if (owner && o.status === "approved") acts.push(`<button class="btn btn-light" data-act="reject" data-id="${o.id}" style="color:var(--bad)">Отклонить</button>`);
   if (owner && o.status === "packed") acts.push(`<button class="btn btn-light" data-act="cancel" data-id="${o.id}" style="color:var(--bad)">Отменить</button>`);
   if (owner && ["shipped", "received"].includes(o.status) && !o.billz_order_no) acts.push(`<button class="btn btn-dark" data-billz="${o.id}">🧾 Провести в BILLZ</button>`);
@@ -445,7 +446,8 @@ function orderCardStaff(o, owner) {
       <div style="margin-top:6px"><button class="link" data-hist="${o.athlete_id}">История атлета по месяцам →</button></div></div>` : "";
   return `<section class="card" style="display:flex;flex-direction:column;gap:10px">
     <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><div style="font-weight:700;font-size:16px">${esc(o.athletes?.name || "")}</div>
-      <div class="sm muted">Заказ №${o.order_no} · ${dt(o.created_at)}</div></div>${badge(o.status, true)}</div>
+      <div class="sm muted">Заказ №${o.order_no} · ${dt(o.created_at)}${o.edited_at ? ` · изменён ${dt(o.edited_at)}` : ""}</div></div>${badge(o.status, true)}</div>
+    ${o.status === "new" && o.rework_reason ? `<div class="sm" style="background:var(--waitbg);color:var(--wait);border-radius:12px;padding:10px 12px;line-height:1.5"><b>↩️ Возвращён на доработку${o.rework_at ? ` ${dt(o.rework_at)}` : ""}</b><br>${esc(o.rework_reason)}</div>` : ""}
     ${ctx}
     <div>${o.items.map((i) => `<div class="item" style="padding:7px 0"><div style="display:flex;gap:8px;align-items:center;min-width:0">${thumb(i.product_id, i.name, "thumb sm")}<div><div class="n" style="font-size:13px">${esc(i.name)}</div><div class="d">${esc(i.size)} · <b style="color:var(--dark)">${i.qty} шт</b></div>${i.stock !== null && i.stock !== undefined && i.qty > i.stock ? `<div class="sm" style="color:var(--bad);font-weight:600">На складе не хватает: есть ${i.stock} шт</div>` : ""}</div></div>${owner ? `<span class="num" style="font-size:17px;white-space:nowrap">${money(i.amount)}</span>` : ""}</div>`).join("")}</div>
     ${owner ? `<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="sm muted">Итого по рознице</span><span class="num" style="font-size:26px">${money(o.total)} сум</span></div>` : ""}
@@ -495,9 +497,53 @@ function textSheet(title, label, placeholder, btn, required) {
     setTimeout(() => $("#ts").focus(), 50);
   });
 }
+// Правка состава заказа «На рассмотрении» (только руководители): количество и удаление позиций
+function editOrder(o) {
+  const q = {}; o.items.forEach((i) => q[i.id] = i.qty);
+  const bg = document.createElement("div"); bg.className = "sheet-bg";
+  const total = () => o.items.reduce((s, i) => s + q[i.id] * Number(i.price), 0);
+  const row = (i) => { const n = q[i.id], off = n === 0, low = i.stock !== null && i.stock !== undefined && n > i.stock;
+    return `<div class="item" style="align-items:center;padding:8px 0${off ? ";opacity:.45" : ""}"><div style="display:flex;gap:8px;align-items:center;min-width:0">${thumb(i.product_id, i.name, "thumb sm")}<div style="min-width:0"><div class="n" style="font-size:13px${off ? ";text-decoration:line-through" : ""}">${esc(i.name)}</div><div class="d">${esc(i.size)} · ${money(i.price)} сум${i.qty !== n ? ` · <b style="color:var(--wait)">было ${i.qty}</b>` : ""}</div>${i.stock !== null && i.stock !== undefined ? `<div class="sm" style="${low ? "color:var(--bad);font-weight:600" : "color:var(--muted)"}">На складе: ${i.stock} шт</div>` : ""}</div></div>
+      ${off ? `<button class="btn btn-light" data-back="${i.id}" style="width:auto;padding:8px 12px">Вернуть</button>` : `<div style="display:flex;gap:6px;align-items:center"><div class="step"><button data-m="${i.id}" aria-label="Меньше">−</button><input value="${n}" readonly aria-label="Количество"><button data-p="${i.id}" aria-label="Больше">+</button></div><button class="add" data-x="${i.id}" aria-label="Убрать позицию">${ic("x", "#8C1D18")}</button></div>`}</div>` };
+  const draw = () => {
+    const left = o.items.filter((i) => q[i.id] > 0).length, changed = o.items.some((i) => q[i.id] !== i.qty);
+    bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Изменить заказ" style="display:flex;flex-direction:column;gap:12px;max-height:88vh;overflow:auto">
+      <h2 class="h" style="font-size:26px;margin:0">Заказ №${o.order_no} · изменить</h2>
+      <div class="sm muted">${esc(o.athletes?.name || "")} · цены — как в заказе</div>
+      <div>${o.items.map(row).join("")}</div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="sm muted">Итого${changed ? ` (было ${money(o.total)})` : ""}</span><span class="num" style="font-size:26px">${money(total())} сум</span></div>
+      ${left ? "" : `<div class="sm" style="background:var(--badbg);color:var(--bad);border-radius:12px;padding:10px 12px">Нельзя убрать все позиции — для этого отклоните заказ.</div>`}
+      <div class="field"><label for="enote">Комментарий атлету <span class="muted" style="font-weight:400">— необязательно</span></label><textarea class="inp" id="enote" rows="2" placeholder="Например: джема Вишня сейчас нет в наличии"></textarea></div>
+      <button class="btn btn-navy" id="esave" ${left && changed ? "" : "disabled"}>Сохранить изменения</button><button class="btn btn-light" id="eno">Отмена</button></div>`;
+    const note = bg.querySelector("#enote"); if (draw.note) note.value = draw.note; note.oninput = () => draw.note = note.value;
+    bg.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { const k = b.dataset.m; if (q[k] > 1) { q[k]--; haptic(); draw() } });
+    bg.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => { const k = b.dataset.p; if (q[k] < 99) { q[k]++; haptic(); draw() } });
+    bg.querySelectorAll("[data-x]").forEach((b) => b.onclick = () => { q[b.dataset.x] = 0; haptic(); draw() });
+    bg.querySelectorAll("[data-back]").forEach((b) => b.onclick = () => { const i = o.items.find((x) => String(x.id) === b.dataset.back); q[b.dataset.back] = i.qty; haptic(); draw() });
+    bg.querySelector("#eno").onclick = () => bg.remove();
+    bg.querySelector("#esave").onclick = async () => {
+      const ch = o.items.filter((i) => q[i.id] !== i.qty);
+      if (!(await confirmBox(`Сохранить изменения в заказе №${o.order_no} (позиций изменено: ${ch.length})? Новая сумма ${money(total())} сум. Атлет получит уведомление.`))) return;
+      const b = bg.querySelector("#esave"); b.disabled = true; b.textContent = "Сохраняю…";
+      const body = {}; ch.forEach((i) => body[i.id] = q[i.id]);
+      try { await api("s_edit_order", { orderId: o.id, qty: body, note: draw.note || "" }); bg.remove(); okHaptic(); renderOrders() }
+      catch (e) {
+        b.disabled = false; b.textContent = "Сохранить изменения";
+        if (e.code === "stock") { const s = (e.data.short || []).map((x) => { const i = o.items.find((y) => y.product_id === x.id); return `${i ? i.name : "Товар"}: на складе ${x.stock} шт` }).join("\n"); return alertBox(`Не хватает на складе:\n${s}`) }
+        if (e.code === "state") { bg.remove(); alertBox("Статус заказа уже изменился. Обновляю список."); return renderOrders() }
+        alertBox(e.code === "empty" ? "Нельзя убрать все позиции — отклоните заказ." : "Не удалось сохранить.");
+      }
+    };
+  };
+  draw.note = "";
+  bg.onclick = (e) => { if (e.target === bg) bg.remove() };
+  document.body.appendChild(bg); draw();
+}
 async function staffAct(act, id) {
   const o = S.sOrders.find((x) => x.id === id);
   let extra = {};
+  if (act === "edit") return editOrder(o);
+  if (act === "return") { const t = await textSheet(`Вернуть заказ №${o.order_no}`, "Что нужно изменить — увидят руководители", "Например: Джем Вишня — на складе только 2 шт, в заказе 4", "Вернуть на доработку", true); if (t === null) return; extra.reason = t }
   if (act === "approve") { if (!(await confirmBox(`Подтвердить заказ №${o.order_no} (${o.athletes?.name || ""}) на ${money(o.total)} сум? Он уйдёт Диёру на сборку.`))) return }
   if (act === "pack") { if (!(await confirmBox(`Заказ №${o.order_no} собран?`))) return }
   if (act === "ship") {
@@ -506,7 +552,7 @@ async function staffAct(act, id) {
   }
   if (act === "reject") { const t = await textSheet(`Отклонить заказ №${o.order_no}`, "Причина — её увидит атлет", "Например: прошлый бокс был недавно, закажите в следующем месяце", "Отклонить", true); if (t === null) return; extra.reason = t }
   if (act === "cancel") { const t = await textSheet(`Отменить бокс №${o.order_no}`, "Причина — её увидит атлет", "Например: товара нет в наличии", "Отменить бокс", false); if (t === null) return; extra.reason = t }
-  try { await api({ approve: "s_approve", pack: "s_pack", ship: "s_ship", reject: "s_reject", cancel: "s_cancel" }[act], { orderId: id, ...extra }); okHaptic(); renderOrders() }
+  try { await api({ approve: "s_approve", pack: "s_pack", ship: "s_ship", reject: "s_reject", cancel: "s_cancel", return: "s_return" }[act], { orderId: id, ...extra }); okHaptic(); renderOrders() }
   catch (e) { alertBox(e.code === "state" ? "Статус заказа уже изменился (возможно, его обработал Кямран). Обновляю список." : "Не удалось сохранить."); renderOrders() }
 }
 
