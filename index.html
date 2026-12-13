@@ -200,7 +200,8 @@ const prod = (id) => (S.catalog || []).find((p) => p.id == id);
 // Фото: сначала из Billz, при ошибке — резервная копия на GitHub (img/<id>.jpg)
 // Фото из Billz очень большие (≈1920 px PNG) — показываем уменьшенную копию через сервис сжатия wsrv.nl;
 // если он недоступен — сразу резервное фото с GitHub.
-const shrinkUrl = (u, w) => `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=${w}&h=${w}&fit=contain&cbg=white&output=jpg&q=82`;
+// bg=white — прозрачный фон PNG делаем белым (без него при переводе в JPG он становится чёрным); cbg=white — белые поля вокруг
+const shrinkUrl = (u, w) => `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=${w}&h=${w}&fit=contain&bg=white&cbg=white&output=jpg&q=82`;
 const imgSrc = (id, w = 240) => { const p = prod(id); return p && p.image ? shrinkUrl(p.image, w) : `img/${id}.jpg` };
 const thumb = (id, name, cls = "thumb") => `<img class="${cls} zoomable" src="${esc(imgSrc(id))}" alt="Фото: ${esc(name)}" loading="lazy" data-zoom="${id}" role="button" tabindex="0" onerror="imgFail(this,${Number(id)})">`;
 function imgFail(el, id) { if (!el.dataset.fb) { el.dataset.fb = "1"; el.src = `img/${id}.jpg` } else el.style.visibility = "hidden" }
@@ -703,10 +704,16 @@ function openZoom(id, img) {
   closeZoom(true);
   const p = prod(id); const name = p ? p.name : (img.alt || "").replace(/^Фото: /, "");
   const el = document.createElement("div"); el.className = "lb"; el.setAttribute("role", "dialog");
-  el.innerHTML = `<button class="x" aria-label="Закрыть">${ic("x", "#fff", 22)}</button><img src="${p && p.image && !img.dataset.fb ? shrinkUrl(p.image, 900) : (img.currentSrc || img.src)}" alt="${esc(name)}" onerror="this.onerror=null;this.src='img/${Number(id)}.jpg'">
+  el.innerHTML = `<button class="x" aria-label="Закрыть">${ic("x", "#fff", 22)}</button><img src="${esc(img.currentSrc || img.src)}" alt="${esc(name)}" onerror="this.onerror=null;this.src='img/${Number(id)}.jpg'">
     <div class="cap"><b>${esc(name)}</b>${p ? `<span>${esc(p.brand)} · ${esc(p.size)}</span>` : ""}</div><div class="hint">Нажмите в любом месте, чтобы закрыть</div>`;
   el.onclick = () => closeZoom(); document.body.appendChild(el); LB = el; haptic();
   try { tg.BackButton.show() } catch (e) {}
+  // Сразу показываем уже загруженную миниатюру, а более чёткую (600 px) подменяем, когда догрузится
+  if (p && p.image && !img.dataset.fb) {
+    const big = new Image(), z = el;
+    big.onload = () => { if (LB === z) { const t = z.querySelector("img"); if (t) t.src = big.src } };
+    big.src = shrinkUrl(p.image, 600);
+  }
 }
 function closeZoom(silent) { if (!LB) return false; LB.remove(); LB = null; if (!silent) setBack(); return true }
 document.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest("[data-zoom]"); if (t) { e.preventDefault(); e.stopPropagation(); openZoom(t.dataset.zoom, t) } }, true);
