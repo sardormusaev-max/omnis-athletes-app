@@ -127,7 +127,7 @@ const dt = (d) => { if (!d) return ""; const x = new Date(d); return `${x.getDat
 const haptic = (t = "light") => { try { tg.HapticFeedback.impactOccurred(t) } catch (e) {} };
 const okHaptic = () => { try { tg.HapticFeedback.notificationOccurred("success") } catch (e) {} };
 const alertBox = (t) => { try { tg.showAlert(t) } catch (e) { alert(t) } };
-const confirmBox = (text) => new Promise((res) => { try { tg.showConfirm(text, (ok) => res(!!ok)) } catch (e) { res(window.confirm(text)) } });
+const confirmBox = (text) => { MODAL++; return new Promise((res) => { try { tg.showConfirm(text, (ok) => res(!!ok)) } catch (e) { res(window.confirm(text)) } }).finally(() => { MODAL-- }) };
 const errBox = (t) => `<div class="center"><h1 class="h" style="font-size:30px">Ошибка</h1><p class="muted" style="margin:0">${t}</p><button class="btn btn-dark" style="max-width:240px" onclick="location.reload()">Обновить</button></div>`;
 const loading = () => { $("#app").innerHTML = `<div class="center"><div class="spin"></div></div>` };
 
@@ -158,11 +158,36 @@ const S = { view: "home", role: null, catalog: null, cart: {}, q: "", cat: "Вс
 try { S.cart = JSON.parse(localStorage.getItem("omnis_box_cart") || "{}") || {} } catch (e) {}
 const saveCart = () => { try { localStorage.setItem("omnis_box_cart", JSON.stringify(S.cart)) } catch (e) {} };
 
+// Только чтение — их ответы можно держать в кэше экранов. Любое другое действие (заказ, подтверждение, сборка, BILLZ, правка атлета) сбрасывает кэш.
+const READ_ACTIONS = new Set(["init", "catalog", "my_orders", "profile", "s_orders", "s_athletes", "s_athlete_history", "s_billz_preview"]);
 async function api(action, extra = {}) {
-  const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ initData: tg ? tg.initData : "", action, ...extra }) });
+  if (!READ_ACTIONS.has(action)) clearCache();
+  // text/plain — «простой» запрос: браузер не делает отдельную проверку CORS перед каждым запросом (минус одна поездка во Франкфурт)
+  const r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify({ initData: tg ? tg.initData : "", action, ...extra }) });
   const j = await r.json().catch(() => ({ error: "network" }));
   if (!r.ok) throw Object.assign(new Error(j.error || "error"), { status: r.status, code: j.error, data: j });
+  if (!READ_ACTIONS.has(action)) clearCache();
   return j;
+}
+
+// ---------- кэш экранов: сразу показываем последнее загруженное, свежее подтягиваем в фоне ----------
+const CACHE = {}; let CACHE_GEN = 0, SWR_SEQ = 0, MODAL = 0;
+function clearCache() { for (const k in CACHE) delete CACHE[k]; CACHE_GEN++ }
+// Пользователь уже что-то делает на экране — не перерисовываем под ним (сервер всё равно проверяет каждое действие)
+const busy = () => MODAL > 0 || !!LB || !!document.querySelector(".sheet-bg, #app button[disabled]") ||
+  ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement && document.activeElement.tagName) ||
+  [...document.querySelectorAll("#app input, #app textarea")].some((i) => i.value !== i.defaultValue);
+async function swr(key, view, fetcher, draw, errText) {
+  const tok = ++SWR_SEQ, gen = CACHE_GEN, c = CACHE[key];
+  if (c) draw(c.data); else loading();
+  let fresh;
+  try { fresh = await fetcher() } catch (e) { if (!c && tok === SWR_SEQ && S.view === view) $("#app").innerHTML = errBox(errText); return }
+  if (gen !== CACHE_GEN) return; // пока грузили, было изменение — этот ответ мог устареть
+  const json = JSON.stringify(fresh), changed = !c || c.json !== json;
+  CACHE[key] = { data: fresh, json };
+  if (tok !== SWR_SEQ || S.view !== view || !changed) return;
+  if (c && busy()) return;
+  const y = window.scrollY; draw(fresh); if (c) window.scrollTo(0, y);
 }
 async function loadCatalog(force) {
   if (!S.catalog || force || Date.now() - (S.catalogAt || 0) > 5 * 60 * 1000) { S.catalog = (await api("catalog")).products; S.catalogAt = Date.now() }
@@ -218,10 +243,11 @@ function renderNav() {
 }
 
 // ================= атлет =================
-async function renderHome() {
-  loading();
-  let r;
-  try { [S.me, r] = await Promise.all([api("init"), api("my_orders")]) } catch (e) { $("#app").innerHTML = errBox("Не удалось загрузить данные."); return }
+function renderHome() {
+  swr("home", "home", () => Promise.all([api("init"), api("my_orders")]), drawHome, "Не удалось загрузить данные.");
+}
+async function drawHome([me, r]) {
+  S.me = me;
   S.orders = r.orders;
   const active = S.orders.filter((o) => ["new", "approved", "packed", "shipped"].includes(o.status));
   const lastRejected = S.orders[0] && S.orders[0].status === "rejected" ? S.orders[0] : null;
@@ -405,12 +431,12 @@ function renderDone() {
 }
 
 // ================= сотрудники =================
-async function renderOrders() {
-  loading();
-  let r;
+function renderOrders() {
+  if (!S.filter) S.filter = S.role === "owner" ? "new" : "approved";
+  swr("orders:" + S.filter, "orders", () => api("s_orders", { filter: S.filter }), drawOrders, "Не удалось загрузить заказы.");
+}
+async function drawOrders(r) {
   const owner = S.role === "owner";
-  if (!S.filter) S.filter = owner ? "new" : "approved";
-  try { r = await api("s_orders", { filter: S.filter }) } catch (e) { $("#app").innerHTML = errBox("Не удалось загрузить заказы."); return }
   S.counts = r.counts; S.sOrders = r.orders;
   const tabs = [["new", owner ? "На подтверждение" : "Ждут подтверждения", r.counts.new], ["approved", "К сборке", r.counts.approved], ["packed", "Собраны", r.counts.packed], ["shipped", "В пути", r.counts.shipped], ["done", "Архив", 0]];
   $("#app").innerHTML = `
@@ -556,10 +582,10 @@ async function staffAct(act, id) {
   catch (e) { alertBox(e.code === "state" ? "Статус заказа уже изменился (возможно, его обработал Кямран). Обновляю список." : "Не удалось сохранить."); renderOrders() }
 }
 
-async function renderAthletes() {
-  loading();
-  let r;
-  try { r = await api("s_athletes") } catch (e) { $("#app").innerHTML = errBox("Не удалось загрузить атлетов."); return }
+function renderAthletes() {
+  swr("athletes", "athletes", () => api("s_athletes"), drawAthletes, "Не удалось загрузить атлетов.");
+}
+async function drawAthletes(r) {
   S.athletes = r.athletes;
   const st = (a) => !a.active ? `<span class="badge b-bad">Отключён</span>` : !a.tg_id ? `<span class="badge b-wait">Не подключён</span>` : "";
   const sub = (a) => a.month ? `Последний заказ ${dt(a.month.last.created_at)} · за ${MONTHS[+String(r.period).slice(5, 7) - 1]}: ${money(a.month.month_total)} сум` : "Заказов ещё не было";
@@ -602,10 +628,11 @@ function renderAdd() {
     }
   };
 }
-async function renderInvite() {
-  loading();
-  let r;
-  try { r = await api("s_athlete_history", { athleteId: S.athlete.id }) } catch (e) { $("#app").innerHTML = errBox("Не удалось загрузить атлета."); return }
+function renderInvite() {
+  const id = S.athlete.id;
+  swr("invite:" + id, "invite", () => api("s_athlete_history", { athleteId: id }), drawInvite, "Не удалось загрузить атлета.");
+}
+async function drawInvite(r) {
   const a = r.athlete; S.athlete = a;
   // группировка по месяцам (по дате заказа), в сумму идут все, кроме отклонённых и отменённых
   const months = [];
