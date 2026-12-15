@@ -6,7 +6,7 @@
 <title>OMNIS Box — атлеты OMNIS NUTRITION</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Alumni+Sans:wght@500;600;700&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Alumni+Sans:wght@500;600;700;800&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--tgtop:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px));--navy:#193E75;--dark:#111F32;--steel:#8992A3;--gb:#B6C1D5;--light:#ECECEC;--line:#D5D9E1;--muted:#5B6475;--ok:#1F6B44;--okbg:#E3F3EA;--wait:#7A4F00;--waitbg:#FFF1D6;--bad:#8C1D18;--badbg:#FDE7E6}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -109,6 +109,32 @@ body.kb nav, body.kb .cart{display:none}
 .prod.off{opacity:.6}.prod.off .thumb{filter:grayscale(1)}
 .soldout{align-self:flex-start;font-size:11px;font-weight:700;color:var(--bad);background:var(--badbg);border-radius:6px;padding:2px 7px}
 .act{cursor:pointer}
+
+/* ===== Каталог и состав бокса строками, как у дилеров (решение Сардора 15.12.2026): фото с №, название, плашка объёма, ниже крупная цена; количество вертикально ===== */
+.prod .no{display:none}
+.rows{display:grid!important;grid-template-columns:1fr;gap:8px!important}
+.rows .prod{display:grid!important;grid-template-columns:96px minmax(0,1fr) auto;column-gap:12px;align-items:center;min-height:120px;padding:10px!important;border:1.5px solid #B5C2D5;border-radius:16px;position:relative}
+.rows .prod .thumb{grid-column:1;grid-row:1;width:96px;height:96px;border:none;margin:0;border-radius:10px;align-self:center}
+.rows .prod .no{display:block;position:absolute;left:10px;top:8px;font-size:11px;font-weight:700;color:#8992A1;background:rgba(255,255,255,.9);padding:1px 4px;border-radius:5px;z-index:1}
+.rows .prod .br,.rows .prod .pr{display:none}
+.rows .prod>div:not(.step){grid-column:2;grid-row:1;flex-direction:row!important;flex-wrap:wrap;align-items:center;gap:4px 8px!important}
+.rows .prod .nm{order:1;width:100%;font-size:14px;font-weight:500;line-height:1.3}
+.rows .prod .sz{order:2;display:inline-block;font-weight:700;font-size:13px;color:var(--dark);background:#ECECEC;border-radius:8px;padding:4px 9px}
+.rows .prod .pp{order:3;width:100%;font-family:'Alumni Sans',sans-serif;font-weight:800;color:var(--navy);line-height:1;letter-spacing:.01em;font-size:26px}
+.rows .prod .pp small{font-family:'Geist',system-ui,sans-serif;font-weight:500;font-size:11px;color:var(--muted)}
+.rows .prod .lsum{order:4;width:100%;font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
+.rows .prod .lsum b{color:var(--dark)}
+.rows .prod .soldout,.rows .prod .warn{order:5;width:100%}
+.rows .prod .warn{font-size:13px;color:var(--bad);font-weight:600}
+.rows .prod>.add,.rows .prod>.step{grid-column:3;grid-row:1;align-self:center}
+.rows .prod>.step{flex-direction:column;width:36px;height:96px;padding:2px 0;border-radius:12px;justify-content:space-between}
+.rows .prod>.step button{width:36px;height:32px;font-size:18px}
+.rows .prod>.step input{width:36px;height:28px;font-size:14px;order:2}
+.rows .prod>.add{width:36px;border-radius:12px}
+.rows .prod>.step [data-inc]{order:1}.rows .prod>.step [data-dec]{order:3}
+#lines .prod{grid-template-columns:76px minmax(0,1fr) auto;column-gap:10px}#lines .prod .thumb{width:76px;height:76px}
+.cart .cbar-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cart .cbar-row .btn{width:auto;padding:0 18px;height:48px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -308,7 +334,7 @@ async function renderCatalog() {
   <div class="grid2" style="padding:10px 16px 12px;gap:8px">
     <button class="catbtn" id="catbtn"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="muted" style="font-weight:500">Категория:</span> ${esc(S.cat)}</span>${DOWN}</button>
     <button class="catbtn" id="brbtn"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="muted" style="font-weight:500">Бренд:</span> ${esc(S.brand)}</span>${DOWN}</button></div>
-  <main class="wrap" id="plist" style="gap:8px;padding-bottom:150px"></main><div id="cartbar"></div>`;
+  <main class="wrap rows" id="plist" style="gap:8px;padding-bottom:130px"></main><div id="cartbar"></div>`;
   $("#q").oninput = (e) => { S.q = e.target.value; drawList() };
   $("#catbtn").onclick = () => openSheet("Категории", cats, S.cat, (c) => S.catalog.filter((p) => (c === "Все" || p.category === c) && (S.brand === "Все" || p.brand === S.brand)).length, (c) => { S.cat = c; renderCatalog() });
   $("#brbtn").onclick = () => openSheet("Бренды", brands, S.brand, (b) => S.catalog.filter((p) => (b === "Все" || p.brand === b) && (S.cat === "Все" || p.category === S.cat)).length, (b) => { S.brand = b; renderCatalog() });
@@ -340,14 +366,21 @@ function bindSteppers(after) {
     i.onblur = () => setQ(i.dataset.q, Number(i.value) || 0);
   });
 }
+function ruName(n) {
+  const isEng = (t) => (t.match(/[A-Za-z]/g) || []).length >= (t.match(/[А-Яа-яЁё]/g) || []).length;
+  const s = String(n || "").replace(/\s*\((?=[^)]*[A-Za-z])[^)А-Яа-яЁё]*\)/g, "");
+  const parts = s.split(" / "), out = [parts[0]];
+  for (const p of parts.slice(1)) { const w = p.split(" "); let k = 0; while (k < w.length && isEng(w[k])) k++; if (k < w.length) out.push(w.slice(k).join(" ")) }
+  return out.join(" ").replace(/\s{2,}/g, " ").trim();
+}
 function drawList() {
   const toks = S.q.toLowerCase().replace(/ё/g, "е").split(/\s+/).filter(Boolean);
   const list = S.catalog.filter((p) => (S.browseOnly || ((S.cat === "Все" || p.category === S.cat) && (S.brand === "Все" || p.brand === S.brand))) &&
     toks.every((t) => `${p.name} ${p.size} ${p.brand}`.toLowerCase().replace(/ё/g, "е").includes(t)))
     .sort((a, b) => (inStock(b) ? 1 : 0) - (inStock(a) ? 1 : 0));
   $("#plist").innerHTML = list.length ? list.slice(0, 600).map((p) => { const q = S.cart[p.id] || 0, ok = inStock(p); return `
-    <div class="prod${ok ? "" : " off"}">${thumb(p.id, p.name)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
-      <span class="br">${esc(p.brand)}</span><span class="nm">${esc(p.name)}</span><span class="pr">${esc(p.size)} · ${money(p.price)} сум</span>${ok ? "" : `<span class="soldout">Нет в наличии</span>`}</div>
+    <div class="prod${ok ? "" : " off"}"><span class="no">№${p.id}</span>${thumb(p.id, p.name)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+      <span class="br">${esc(p.brand)}</span><span class="nm">${esc(ruName(p.name))}</span><span class="sz">${esc(p.size)}</span><span class="pp">${money(p.price)} <small>сум</small></span>${ok ? "" : `<span class="soldout">Нет в наличии</span>`}</div>
       ${S.browseOnly ? "" : !ok ? (q ? `<button class="add" data-rm="${p.id}" aria-label="Убрать из бокса">${ic("x", "#8C1D18")}</button>` : "") : q ? stepper(p.id, q) : `<button class="add" data-inc="${p.id}" aria-label="Добавить ${esc(p.name)}">${ic("plus", "#111F32")}</button>`}</div>` }).join("")
     + (list.length > 600 ? `<p class="sm muted" style="text-align:center">Показаны первые 600 — уточните поиск</p>` : "")
     : `<div class="card muted">Ничего не найдено</div>`;
@@ -359,8 +392,8 @@ function drawCart() {
   if (!lines.length) { bar.innerHTML = ""; return }
   const sum = lines.reduce((a, x) => a + x.p.price * x.q, 0), units = lines.reduce((a, x) => a + x.q, 0);
   const bad = lines.filter((x) => x.q > maxQty(x.p)).length;
-  bar.innerHTML = `<section class="cart" aria-label="Ваш бокс">${bad ? `<span class="sm" style="color:var(--bad);font-weight:600">${bad} поз. в боксе закончились — уберите или уменьшите их</span>` : ""}<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="sm muted">В боксе: ${lines.length} поз. · ${units} шт</span><span class="num" style="font-size:26px">${money(sum)} сум</span></div>
-    <button class="btn btn-navy" id="next">Перейти к оформлению</button></section>`;
+  bar.innerHTML = `<section class="cart" aria-label="Ваш бокс">${bad ? `<span class="sm" style="color:var(--bad);font-weight:600">${bad} поз. в боксе закончились — уберите или уменьшите их</span>` : ""}<div class="cbar-row"><div><div class="sm muted">В боксе: ${lines.length} поз. · ${units} шт</div><div class="num" style="font-size:26px;line-height:1.1">${money(sum)} сум</div></div>
+    <button class="btn btn-navy" id="next">Оформить →</button></div></section>`;
   $("#next").onclick = () => go("checkout");
 }
 
@@ -374,7 +407,7 @@ function renderCheckout() {
   $("#app").innerHTML = `
   <header class="page-h"><h1 class="h">Оформление</h1><p>Заказ уйдёт на подтверждение команде OMNIS</p></header>
   <main class="wrap" style="padding-bottom:30px">
-    <section class="card"><h2 class="h" style="font-size:22px;margin-bottom:4px">Состав бокса</h2><div id="lines"></div></section>
+    <section class="card"><h2 class="h" style="font-size:22px;margin-bottom:10px">Состав бокса</h2><div id="lines" class="rows"></div><div id="ltot"></div></section>
     <section class="card" style="display:flex;flex-direction:column;gap:14px"><h2 class="h" style="font-size:22px">Доставка</h2>
       <div class="grid2" style="gap:8px" role="radiogroup" aria-label="Способ доставки">
         <button class="chip ${d.type === "tashkent" ? "on" : ""}" data-dt="tashkent" style="height:46px">По Ташкенту</button>
@@ -392,8 +425,8 @@ function renderCheckout() {
   const drawLines = () => {
     const ls = cartLines();
     if (!ls.length) return go("catalog");
-    $("#lines").innerHTML = ls.map(({ p, q }) => { const mx = maxQty(p), short = q > mx; return `<div class="item" style="align-items:center"><div style="display:flex;gap:10px;align-items:center;min-width:0">${thumb(p.id, p.name, "thumb sm")}<div style="min-width:0"><div class="n" style="font-size:13px">${esc(p.name)}</div><div class="d">${esc(p.brand)} · ${esc(p.size)} · ${money(p.price)} сум</div>${short ? `<div class="sm" style="color:var(--bad);font-weight:600;margin-top:3px">${mx ? `На складе только ${mx} шт` : "Закончился — уберите из бокса"}</div>` : ""}</div></div>${short && !mx ? `<button class="add" data-rm="${p.id}" aria-label="Убрать">${ic("x", "#8C1D18")}</button>` : stepper(p.id, q)}</div>` }).join("")
-      + `<div style="display:flex;justify-content:space-between;align-items:baseline;padding-top:10px;border-top:1px solid var(--light)"><span class="sm muted">${ls.length} поз. · ${ls.reduce((a, x) => a + x.q, 0)} шт</span><span class="num" style="font-size:26px">${money(ls.reduce((a, x) => a + x.p.price * x.q, 0))} сум</span></div>`;
+    $("#lines").innerHTML = ls.map(({ p, q }) => { const mx = maxQty(p), short = q > mx; return `<div class="prod"><span class="no">№${p.id}</span>${thumb(p.id, p.name)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span class="nm">${esc(ruName(p.name))}</span><span class="sz">${esc(p.size)}</span><span class="pp">${money(p.price)} <small>сум</small></span><span class="lsum">Сумма: <b>${money(p.price * q)} сум</b></span>${short ? `<span class="warn">${mx ? `На складе только ${mx} шт` : "Закончился — уберите из бокса"}</span>` : ""}</div>${short && !mx ? `<button class="add" data-rm="${p.id}" aria-label="Убрать">${ic("x", "#8C1D18")}</button>` : stepper(p.id, q)}</div>` }).join("");
+    $("#ltot").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;padding-top:12px;margin-top:10px;border-top:1px solid var(--light)"><span class="sm muted">${ls.length} поз. · ${ls.reduce((a, x) => a + x.q, 0)} шт</span><span class="num" style="font-size:26px">${money(ls.reduce((a, x) => a + x.p.price * x.q, 0))} сум</span></div>`;
     bindSteppers(drawLines);
     document.querySelectorAll("#lines [data-rm]").forEach((b) => b.onclick = () => { delete S.cart[b.dataset.rm]; saveCart(); haptic(); drawLines() });
   };
