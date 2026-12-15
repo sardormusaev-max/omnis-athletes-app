@@ -345,11 +345,11 @@ function drawList() {
   const list = S.catalog.filter((p) => (S.browseOnly || ((S.cat === "Все" || p.category === S.cat) && (S.brand === "Все" || p.brand === S.brand))) &&
     toks.every((t) => `${p.name} ${p.size} ${p.brand}`.toLowerCase().replace(/ё/g, "е").includes(t)))
     .sort((a, b) => (inStock(b) ? 1 : 0) - (inStock(a) ? 1 : 0));
-  $("#plist").innerHTML = list.length ? list.slice(0, 150).map((p) => { const q = S.cart[p.id] || 0, ok = inStock(p); return `
+  $("#plist").innerHTML = list.length ? list.slice(0, 600).map((p) => { const q = S.cart[p.id] || 0, ok = inStock(p); return `
     <div class="prod${ok ? "" : " off"}">${thumb(p.id, p.name)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
       <span class="br">${esc(p.brand)}</span><span class="nm">${esc(p.name)}</span><span class="pr">${esc(p.size)} · ${money(p.price)} сум</span>${ok ? "" : `<span class="soldout">Нет в наличии</span>`}</div>
       ${S.browseOnly ? "" : !ok ? (q ? `<button class="add" data-rm="${p.id}" aria-label="Убрать из бокса">${ic("x", "#8C1D18")}</button>` : "") : q ? stepper(p.id, q) : `<button class="add" data-inc="${p.id}" aria-label="Добавить ${esc(p.name)}">${ic("plus", "#111F32")}</button>`}</div>` }).join("")
-    + (list.length > 150 ? `<p class="sm muted" style="text-align:center">Показаны первые 150 — уточните поиск</p>` : "")
+    + (list.length > 600 ? `<p class="sm muted" style="text-align:center">Показаны первые 600 — уточните поиск</p>` : "")
     : `<div class="card muted">Ничего не найдено</div>`;
   if (!S.browseOnly) { bindSteppers(drawList); document.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => { delete S.cart[b.dataset.rm]; saveCart(); haptic(); drawList() }); drawCart() }
 }
