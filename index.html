@@ -107,7 +107,22 @@ body.kb nav, body.kb .cart{display:none}
 .ava.sm{width:40px;height:40px;font-size:15px}
 .link{background:none;border:0;padding:0;color:#193E75;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 .prod.off{opacity:.6}.prod.off .thumb{filter:grayscale(1)}
-.stk{order:4;width:100%;font-size:12px;font-weight:600;color:var(--muted)}.stk.low{color:#B45309}
+.stk{order:4;width:100%;font-size:12px;font-weight:600;color:var(--muted)}.stk .low,.stk.low{color:#B45309}
+.bx{order:2;display:inline-block;font-weight:700;font-size:12px;color:var(--navy);background:#E6EDF7;border-radius:8px;padding:3px 8px}
+.reco-btn{display:flex;align-items:center;gap:12px;width:100%;border:none;border-radius:16px;background:var(--navy);color:#fff;padding:14px 16px;text-align:left}
+.reco-btn .ic{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.reco-btn b{display:block;font-size:16px}.reco-btn small{color:var(--gb);font-size:12.5px}
+.rsum{background:var(--navy);color:#fff;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.rsum .k{font-size:12px;color:var(--gb)}.rsum .v{font-family:'Alumni Sans',sans-serif;font-weight:800;font-size:32px;line-height:1}
+.rsum .note{font-size:12px;color:var(--gb);line-height:1.45}
+.rtabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}.rtabs .chip{flex-shrink:0;height:38px;border-radius:999px}
+.rows .prod .rh{order:4;width:100%;font-size:12px;color:var(--muted);line-height:1.45}.rows .prod .rh b{color:var(--dark)}
+.why{order:2;font-size:11.5px;font-weight:700;border-radius:7px;padding:3px 7px}.why.sale{background:var(--okbg);color:var(--ok)}.why.min{background:#EEF1F6;color:var(--navy)}
+.rows .prod .rw{order:5;width:100%;font-size:12.5px;font-weight:600;color:#B45309;background:#FFF4E5;border-radius:8px;padding:5px 8px}.rows .prod .rw.bad{color:var(--bad);background:var(--badbg)}
+.rows .prod .rm{position:absolute;right:8px;top:6px;border:none;background:none;color:var(--steel);font-size:18px;width:30px;height:30px}
+.rov{position:fixed;inset:0;background:rgba(17,31,50,.55);display:flex;align-items:center;justify-content:center;z-index:40;padding:20px}
+.rovc{background:#fff;border-radius:22px;padding:24px 22px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:14px}
+.rstp{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--steel)}.rstp.done{color:var(--dark)}.rstp .m{width:22px;text-align:center}
 .soldout{align-self:flex-start;font-size:11px;font-weight:700;color:var(--bad);background:var(--badbg);border-radius:6px;padding:2px 7px}
 .act{cursor:pointer}
 
@@ -240,7 +255,7 @@ function go(v, extra = {}) { Object.assign(S, extra); S.view = v; haptic(); rend
 function render() {
   const v = S.view;
   if (S.role === "athlete") {
-    if (v === "home") renderHome(); else if (v === "catalog") renderCatalog(); else if (v === "checkout") renderCheckout(); else if (v === "done") renderDone(); else if (v === "profile") renderProfile();
+    if (v === "home") renderHome(); else if (v === "catalog") renderCatalog(); else if (v === "reco") renderReco(); else if (v === "checkout") renderCheckout(); else if (v === "done") renderDone(); else if (v === "profile") renderProfile();
   } else {
     if (v === "orders") renderOrders(); else if (v === "athletes") renderAthletes(); else if (v === "add") renderAdd(); else if (v === "invite") renderInvite();
   }
@@ -248,12 +263,12 @@ function render() {
 }
 function setBack() {
   if (!tg) return;
-  const sub = ["checkout", "done", "add", "invite"].includes(S.view);
+  const sub = ["checkout", "reco", "done", "add", "invite"].includes(S.view);
   if (sub) tg.BackButton.show(); else tg.BackButton.hide();
 }
 function onBack() {
   if (closeZoom()) return;
-  if (S.view === "checkout") return go("catalog");
+  if (S.view === "checkout" || S.view === "reco") return go("catalog");
   if (S.view === "done") return go("home");
   if (S.view === "invite" && S.backTo === "orders") return go("orders", { backTo: null });
   if (S.view === "add" && S.edit) return go("invite", { athlete: { id: S.edit.id }, edit: null });
@@ -406,12 +421,14 @@ async function renderCatalog() {
   const brands = ["Все", ...new Set(S.catalog.map((p) => p.brand))];
   $("#app").innerHTML = `
   <header class="page-h"><h1 class="h">${S.kind === "store" ? "Заказ на склад" : "Каталог"}</h1><p>${S.kind === "store" ? "Остатки — склад Omnis Warehouse" : "Выберите продукты для бокса"} · ${S.catalog.length} позиций</p></header>
+  ${S.kind === "store" ? `<div style="padding:8px 16px 0"><button class="reco-btn" id="recoBtn"><span class="ic">${ic("plus", "#fff")}</span><span><b>Рекомендуемый заказ</b><small>по продажам магазина за ${S.recoDays || 30} дней</small></span></button></div>` : ""}
   <div style="padding:8px 16px 0"><label for="q" class="sr">Поиск товара</label><div class="search">${ic("search", "#5B6475")}<input id="q" placeholder="Название, вкус или бренд" value="${esc(S.q)}" autocomplete="off"></div></div>
   <div class="grid2" style="padding:10px 16px 12px;gap:8px">
     <button class="catbtn" id="catbtn"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="muted" style="font-weight:500">Категория:</span> ${esc(S.cat)}</span>${DOWN}</button>
     <button class="catbtn" id="brbtn"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="muted" style="font-weight:500">Бренд:</span> ${esc(S.brand)}</span>${DOWN}</button></div>
   <main class="wrap rows" id="plist" style="gap:8px;padding-bottom:130px"></main><div id="cartbar"></div>`;
   $("#q").oninput = (e) => { S.q = e.target.value; drawList() };
+  if ($("#recoBtn")) $("#recoBtn").onclick = startReco;
   $("#catbtn").onclick = () => openSheet("Категории", cats, S.cat, (c) => S.catalog.filter((p) => (c === "Все" || p.category === c) && (S.brand === "Все" || p.brand === S.brand)).length, (c) => { S.cat = c; renderCatalog() });
   $("#brbtn").onclick = () => openSheet("Бренды", brands, S.brand, (b) => S.catalog.filter((p) => (b === "Все" || p.brand === b) && (S.cat === "Все" || p.category === S.cat)).length, (b) => { S.brand = b; renderCatalog() });
   drawList();
@@ -424,6 +441,8 @@ function openSheet(title, opts, cur, count, pick) {
   document.body.appendChild(bg);
   bg.querySelectorAll("[data-o]").forEach((b) => b.onclick = () => { bg.remove(); haptic(); pick(b.dataset.o) });
 }
+// Магазин: батончики, напитки, гели и шоты — кнопки +/− меняют на целую коробку (ввести вручную можно любое число)
+const stepOf = (p) => (S.kind === "store" && p && p.box) ? p.box : 1;
 function stepper(id, q) {
   return `<div class="step"><button data-dec="${id}" aria-label="Меньше">−</button><input data-q="${id}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${q}" aria-label="Количество"><button data-inc="${id}" aria-label="Больше">+</button></div>`;
 }
@@ -433,8 +452,8 @@ function bindSteppers(after) {
     if ((v | 0) > mx && p) { try { tg.showAlert(mx ? `На складе осталось ${mx} шт.` : "Этого товара нет в наличии.") } catch (e) {} }
     v = Math.max(0, Math.min(mx, v | 0)); if (v) S.cart[id] = v; else delete S.cart[id]; saveCart(); haptic(); after();
   };
-  document.querySelectorAll("[data-inc]").forEach((b) => b.onclick = () => setQ(b.dataset.inc, (S.cart[b.dataset.inc] || 0) + 1));
-  document.querySelectorAll("[data-dec]").forEach((b) => b.onclick = () => setQ(b.dataset.dec, (S.cart[b.dataset.dec] || 0) - 1));
+  document.querySelectorAll("[data-inc]").forEach((b) => b.onclick = () => setQ(b.dataset.inc, (S.cart[b.dataset.inc] || 0) + stepOf(prod(b.dataset.inc))));
+  document.querySelectorAll("[data-dec]").forEach((b) => b.onclick = () => { const c = S.cart[b.dataset.dec] || 0, st = stepOf(prod(b.dataset.dec)); setQ(b.dataset.dec, st > 1 && c % st ? c - (c % st) : c - st) });
   document.querySelectorAll("[data-q]").forEach((i) => {
     i.onfocus = () => setTimeout(() => { try { i.select() } catch (e) {} }, 0);
     i.oninput = () => { const v = i.value.replace(/\D/g, "").slice(0, S.kind === "store" ? 4 : 2); if (i.value !== v) i.value = v };
@@ -456,7 +475,7 @@ function drawList() {
     .sort((a, b) => (inStock(b) ? 1 : 0) - (inStock(a) ? 1 : 0));
   $("#plist").innerHTML = list.length ? list.slice(0, 600).map((p) => { const q = S.cart[p.id] || 0, ok = inStock(p); return `
     <div class="prod${ok ? "" : " off"}"><span class="no">№${p.id}</span>${thumb(p.id, p.name)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
-      <span class="br">${esc(p.brand)}</span><span class="nm">${esc(ruName(p.name))}</span><span class="sz">${esc(p.size)}</span><span class="pp">${money(p.price)} <small>сум</small></span>${S.kind === "store" && ok && p.stock !== null && p.stock !== undefined ? `<span class="stk${p.stock < 10 ? " low" : ""}">На складе: ${p.stock} шт</span>` : ""}${ok ? "" : `<span class="soldout">Нет в наличии</span>`}</div>
+      <span class="br">${esc(p.brand)}</span><span class="nm">${esc(ruName(p.name))}</span><span class="sz">${esc(p.size)}</span>${S.kind === "store" && p.box ? `<span class="bx">коробка ${p.box} шт</span>` : ""}<span class="pp">${money(p.price)} <small>сум</small></span>${S.kind === "store" && ok && p.stock !== null && p.stock !== undefined ? `<span class="stk">На складе: <span class="${p.stock < 10 ? "low" : ""}">${p.stock} шт</span>${p.shop !== null && p.shop !== undefined ? ` · В магазине: ${p.shop} шт` : ""}</span>` : ""}${ok ? "" : `<span class="soldout">Нет в наличии</span>`}</div>
       ${S.browseOnly ? "" : !ok ? (q ? `<button class="add" data-rm="${p.id}" aria-label="Убрать из бокса">${ic("x", "#8C1D18")}</button>` : "") : q ? stepper(p.id, q) : `<button class="add" data-inc="${p.id}" aria-label="Добавить ${esc(p.name)}">${ic("plus", "#111F32")}</button>`}</div>` }).join("")
     + (list.length > 600 ? `<p class="sm muted" style="text-align:center">Показаны первые 600 — уточните поиск</p>` : "")
     : `<div class="card muted">Ничего не найдено</div>`;
@@ -473,6 +492,66 @@ function drawCart() {
   $("#next").onclick = () => go("checkout");
 }
 
+// ---------- рекомендуемый заказ магазина ----------
+// По кнопке: сервер берёт свежие данные из BILLZ (только чтение) и считает по правилу (продажи за N дней − остаток магазина,
+// минимум 4 шт если в магазине нет, коробками для батончиков/напитков/гелей/шотов, не больше остатка склада).
+async function startReco() {
+  const steps = ["Остатки склада и магазина", "Продажи магазина за 30 дней", "Считаю по правилу"];
+  const ov = document.createElement("div"); ov.className = "rov"; MODAL++;
+  const draw = (k) => ov.innerHTML = `<div class="rovc" role="status"><div style="display:flex;align-items:center;gap:12px"><div class="spin"></div><h2 class="h" style="font-size:28px">Считаю рекомендацию…</h2></div>
+    <div class="muted sm">Беру свежие данные из BILLZ. Это займёт несколько секунд.</div>
+    ${steps.map((t, i) => `<div class="rstp${i < k ? " done" : ""}"><span class="m">${i < k ? "✅" : i === k ? "⏳" : "·"}</span>${t}</div>`).join("")}</div>`;
+  draw(0); document.body.appendChild(ov);
+  const t1 = setTimeout(() => draw(1), 2500), t2 = setTimeout(() => draw(2), 6000);
+  try {
+    const r = await api("store_reco");
+    clearTimeout(t1); clearTimeout(t2); draw(3);
+    try { await loadCatalog(true) } catch (e) {}
+    S.reco = r; S.recoDays = r.days; S.rq = {}; S.rtab = "all";
+    for (const l of r.lines) if (l.qty > 0 && prod(l.id)) S.rq[l.id] = l.qty;
+    okHaptic(); ov.remove(); MODAL--; go("reco");
+  } catch (e) {
+    clearTimeout(t1); clearTimeout(t2); ov.remove(); MODAL--;
+    alertBox("Не удалось получить данные BILLZ. Попробуйте ещё раз через минуту.");
+  }
+}
+function renderReco() {
+  if (!S.reco) return go("catalog");
+  const L = S.reco.lines.filter((l) => prod(l.id)).map((l) => ({ ...l, why: l.sold > 0 ? "sale" : "min" }));
+  const g = { all: L.filter((l) => l.qty > 0), sale: L.filter((l) => l.qty > 0 && l.why === "sale"), min: L.filter((l) => l.qty > 0 && l.why === "min"), short: L.filter((l) => l.short) };
+  const at = new Date(S.reco.at), when = `${String(at.getDate()).padStart(2, "0")}.${String(at.getMonth() + 1).padStart(2, "0")}, ${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+  $("#app").innerHTML = `
+  <header class="page-h"><h1 class="h" style="font-size:34px">Рекомендуемый заказ</h1><p>Данные BILLZ на ${when}</p></header>
+  <main class="wrap" style="padding-bottom:150px">
+    <div class="rsum"><div style="display:flex;gap:18px"><div><div class="k">Позиций</div><div class="v" id="rn">0</div></div><div><div class="k">Штук</div><div class="v" id="ru">0</div></div><div><div class="k">Сумма, сум</div><div class="v" id="rs">0</div></div></div>
+      <div class="note">Запас на ${S.reco.days} дней · если товара нет в магазине — минимум ${S.reco.min} шт · батончики, напитки, гели и шоты — целыми коробками. Поправьте количество или уберите лишнее.</div></div>
+    <div class="rtabs">${[["all", "Все"], ["sale", "Продаются"], ["min", "Нет в магазине"], ["short", "Мало на складе"]].map(([k, t]) => `<button class="chip ${S.rtab === k ? "on" : ""}" data-rt="${k}">${t} · ${g[k].length}</button>`).join("")}</div>
+    ${S.rtab === "short" ? `<p class="sm muted" style="margin:0 4px">Нужно больше, чем есть на складе. Что есть — уже в заказе; остальное — сигнал заказать у завода.</p>` : ""}
+    <div class="rows" id="rlist" style="gap:8px"></div>
+  </main><div id="rbar"></div>`;
+  document.querySelectorAll("[data-rt]").forEach((b) => b.onclick = () => { S.rtab = b.dataset.rt; haptic(); renderReco() });
+  const drawR = () => {
+    const list = g[S.rtab];
+    $("#rlist").innerHTML = list.length ? list.map((l) => { const p = prod(l.id), q = S.rq[l.id] || 0, box = l.box || p.box;
+      const bx = box ? `<span class="bx">коробка ${box} шт${q ? ` · ${q % box ? (q / box).toFixed(1) : q / box} кор.` : ""}</span>` : "";
+      const warn = l.short ? (l.wh > 0 ? `<span class="rw">⚠️ Нужно ${l.need} шт, на складе только ${l.wh}</span>` : `<span class="rw bad">Нет на складе — нужно ${l.need} шт</span>`) : "";
+      return `<div class="prod${!q && l.qty > 0 ? " off" : ""}"><span class="no">№${p.id}</span>${thumb(p.id, p.name)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span class="nm">${esc(ruName(p.name))}</span><span class="sz">${esc(p.size)}</span>${bx}<span class="why ${l.why}">${l.why === "sale" ? "продаётся" : `нет в магазине · минимум ${S.reco.min}`}</span>
+        <span class="rh">Продано за ${S.reco.days} дн: <b>${l.sold}</b> · в магазине: <b>${l.shop}</b> · на складе: <b>${l.wh ?? "—"}</b></span>${warn}</div>
+        ${l.qty === 0 ? "" : q ? `${stepper(p.id, q)}<button class="rm" data-rmr="${p.id}" aria-label="Убрать">×</button>` : `<button class="add" data-inc="${p.id}" aria-label="Вернуть">${ic("plus", "#111F32")}</button>`}</div>` }).join("")
+      : `<div class="card muted">Пусто</div>`;
+    const ids = Object.keys(S.rq), units = ids.reduce((a, i) => a + S.rq[i], 0), sum = ids.reduce((a, i) => a + S.rq[i] * prod(i).price, 0);
+    $("#rn").textContent = ids.length; $("#ru").textContent = units; $("#rs").textContent = money(sum);
+    $("#rbar").innerHTML = `<section class="cart"><div class="cbar-row"><div><div class="sm muted">${ids.length} поз. · ${units} шт</div><div class="num" style="font-size:26px;line-height:1.1">${money(sum)} сум</div></div><button class="btn btn-navy" id="rapply">В заказ →</button></div></section>`;
+    $("#rapply").onclick = () => { if (!ids.length) return alertBox("Ничего не выбрано."); for (const i of ids) S.cart[i] = S.rq[i]; saveCart(); okHaptic(); go("catalog") };
+    const mx = (id) => { const l = L.find((x) => x.id == id); return l && l.wh !== null && l.wh !== undefined ? l.wh : 9999 };
+    const setR = (id, v) => { const m = mx(id); if (v > m) { alertBox(`На складе только ${m} шт.`); v = m } v = Math.max(0, v | 0); if (v) S.rq[id] = v; else delete S.rq[id]; haptic(); drawR() };
+    document.querySelectorAll("#rlist [data-inc]").forEach((b) => b.onclick = () => setR(b.dataset.inc, (S.rq[b.dataset.inc] || 0) + stepOf(prod(b.dataset.inc))));
+    document.querySelectorAll("#rlist [data-dec]").forEach((b) => b.onclick = () => { const c = S.rq[b.dataset.dec] || 0, st = stepOf(prod(b.dataset.dec)); setR(b.dataset.dec, st > 1 && c % st ? c - (c % st) : c - st) });
+    document.querySelectorAll("#rlist [data-q]").forEach((i) => { i.onfocus = () => setTimeout(() => { try { i.select() } catch (e) {} }, 0); i.oninput = () => { const v = i.value.replace(/\D/g, "").slice(0, 4); if (i.value !== v) i.value = v }; i.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); i.blur() } }; i.onblur = () => setR(i.dataset.q, Number(i.value) || 0) });
+    document.querySelectorAll("#rlist [data-rmr]").forEach((b) => b.onclick = () => { delete S.rq[b.dataset.rmr]; haptic(); drawR() });
+  };
+  drawR();
+}
 function renderCheckout() {
   const lines = cartLines();
   if (!lines.length) return go("catalog");
@@ -484,7 +563,7 @@ function renderCheckout() {
   $("#app").innerHTML = `
   <header class="page-h"><h1 class="h">${store ? "Проверка заказа" : "Оформление"}</h1><p>${store ? "Заказ уйдёт на подтверждение Сардору и Кямрану, потом — на сборку на склад" : "Заказ уйдёт на подтверждение команде OMNIS"}</p></header>
   <main class="wrap" style="padding-bottom:30px">
-    <section class="card"><h2 class="h" style="font-size:22px;margin-bottom:10px">${store ? "Состав заказа" : "Состав бокса"}</h2><div id="lines" class="rows"></div><div id="ltot"></div></section>
+    <section class="card"><h2 class="h" style="font-size:22px;margin-bottom:10px">${store ? "Состав заказа" : "Состав бокса"}</h2><div id="lines" class="rows"></div><div id="ltot"></div><button class="btn btn-light" id="addmore" style="margin-top:12px">+ Добавить товары</button></section>
     ${store ? `<section class="card" style="display:flex;flex-direction:column;gap:14px"><div class="sm muted">Доставка: трансфер BILLZ со склада Omnis Warehouse в магазин OMNIS NUTRITION</div>
       <div class="field"><label for="cm">Комментарий для склада <span class="muted" style="font-weight:400">— необязательно</span></label><textarea class="inp" id="cm" rows="2" placeholder="Например: срочно, на выходные заканчивается">${esc(d.comment)}</textarea></div></section>` : `
     <section class="card" style="display:flex;flex-direction:column;gap:14px"><h2 class="h" style="font-size:22px">Доставка</h2>
@@ -504,12 +583,13 @@ function renderCheckout() {
   const drawLines = () => {
     const ls = cartLines();
     if (!ls.length) return go("catalog");
-    $("#lines").innerHTML = ls.map(({ p, q }) => { const mx = maxQty(p), short = q > mx; return `<div class="prod"><span class="no">№${p.id}</span>${thumb(p.id, p.name)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span class="nm">${esc(ruName(p.name))}</span><span class="sz">${esc(p.size)}</span><span class="pp">${money(p.price)} <small>сум</small></span><span class="lsum">Сумма: <b>${money(p.price * q)} сум</b></span>${short ? `<span class="warn">${mx ? `На складе только ${mx} шт` : "Закончился — уберите из бокса"}</span>` : ""}</div>${short && !mx ? `<button class="add" data-rm="${p.id}" aria-label="Убрать">${ic("x", "#8C1D18")}</button>` : stepper(p.id, q)}</div>` }).join("");
+    $("#lines").innerHTML = ls.map(({ p, q }) => { const mx = maxQty(p), short = q > mx; return `<div class="prod"><span class="no">№${p.id}</span>${thumb(p.id, p.name)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span class="nm">${esc(ruName(p.name))}</span><span class="sz">${esc(p.size)}</span>${S.kind === "store" && p.box ? `<span class="bx">коробка ${p.box} шт · ${q % p.box ? (q / p.box).toFixed(1) : q / p.box} кор.</span>` : ""}<span class="pp">${money(p.price)} <small>сум</small></span><span class="lsum">Сумма: <b>${money(p.price * q)} сум</b></span>${short ? `<span class="warn">${mx ? `На складе только ${mx} шт` : "Закончился — уберите из бокса"}</span>` : ""}</div>${short && !mx ? `<button class="add" data-rm="${p.id}" aria-label="Убрать">${ic("x", "#8C1D18")}</button>` : stepper(p.id, q)}</div>` }).join("");
     $("#ltot").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;padding-top:12px;margin-top:10px;border-top:1px solid var(--light)"><span class="sm muted">${ls.length} поз. · ${ls.reduce((a, x) => a + x.q, 0)} шт</span><span class="num" style="font-size:26px">${money(ls.reduce((a, x) => a + x.p.price * x.q, 0))} сум</span></div>`;
     bindSteppers(drawLines);
     document.querySelectorAll("#lines [data-rm]").forEach((b) => b.onclick = () => { delete S.cart[b.dataset.rm]; saveCart(); haptic(); drawLines() });
   };
   drawLines();
+  $("#addmore").onclick = () => { keep(); go("catalog") };
   const keep = () => { if (store) { d.comment = $("#cm").value; return } d.phone = $("#ph").value; if ($("#city")) d.city = $("#city").value; if ($("#br")) d.bts_branch = $("#br").value; if ($("#addr")) d.address = $("#addr").value; d.comment = $("#cm").value };
   document.querySelectorAll("[data-dt]").forEach((b) => b.onclick = () => { keep(); d.type = b.dataset.dt; renderCheckout() });
   $("#send").onclick = async () => {
