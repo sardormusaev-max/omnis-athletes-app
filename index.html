@@ -115,10 +115,11 @@ body.kb nav, body.kb .cart{display:none}
 .rsum{background:var(--navy);color:#fff;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
 .rsum .k{font-size:12px;color:var(--gb)}.rsum .v{font-family:'Alumni Sans',sans-serif;font-weight:800;font-size:32px;line-height:1}
 .rsum .note{font-size:12px;color:var(--gb);line-height:1.45}
-.rtabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}.rtabs .chip{flex-shrink:0;height:38px;border-radius:999px}
+.rtabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}.rtabs .chip{height:44px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:14px}.rtabs .chip b{font-size:15px}.rtabs .chip.warnt:not(.on){color:#B45309;border-color:#F5C98B;background:#FFF8EE}
 .rows .prod .rh{order:4;width:100%;font-size:12px;color:var(--muted);line-height:1.45}.rows .prod .rh b{color:var(--dark)}
 .why{order:2;font-size:11.5px;font-weight:700;border-radius:7px;padding:3px 7px}.why.sale{background:var(--okbg);color:var(--ok)}.why.min{background:#EEF1F6;color:var(--navy)}
 .rows .prod .rw{order:5;width:100%;font-size:12.5px;font-weight:600;color:#B45309;background:#FFF4E5;border-radius:8px;padding:5px 8px}.rows .prod .rw.bad{color:var(--bad);background:var(--badbg)}
+.addtop{flex-shrink:0;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--gb);background:#fff;font-size:13.5px;font-weight:600;color:var(--dark)}
 .rmx{order:6;align-self:flex-start;border:none;background:none;padding:6px 0 0;font-size:13px;font-weight:600;color:var(--bad);text-decoration:underline;text-underline-offset:3px}
 .rov{position:fixed;inset:0;background:rgba(17,31,50,.55);display:flex;align-items:center;justify-content:center;z-index:40;padding:20px}
 .rovc{background:#fff;border-radius:22px;padding:24px 22px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:14px}
@@ -524,8 +525,8 @@ function renderReco() {
   <header class="page-h"><h1 class="h" style="font-size:34px">Рекомендуемый заказ</h1><p>Данные BILLZ на ${when}</p></header>
   <main class="wrap" style="padding-bottom:150px">
     <div class="rsum"><div style="display:flex;gap:18px"><div><div class="k">Позиций</div><div class="v" id="rn">0</div></div><div><div class="k">Штук</div><div class="v" id="ru">0</div></div><div><div class="k">Сумма, сум</div><div class="v" id="rs">0</div></div></div>
-      <div class="note">Запас на ${S.reco.days} дней · если товара нет в магазине — минимум ${S.reco.min} шт · батончики, напитки, гели и шоты — целыми коробками. Поправьте количество или уберите лишнее.</div></div>
-    <div class="rtabs">${[["all", "Все"], ["sale", "Продаются"], ["min", "Нет в магазине"], ["short", "Мало на складе"]].map(([k, t]) => `<button class="chip ${S.rtab === k ? "on" : ""}" data-rt="${k}">${t} · ${g[k].length}</button>`).join("")}</div>
+      </div>
+    <div class="rtabs">${[["all", "Все"], ["sale", "Продаются"], ["min", "Нет в магазине"], ["short", "Мало на складе"]].map(([k, t]) => `<button class="chip ${S.rtab === k ? "on" : ""}${k === "short" && g[k].length ? " warnt" : ""}" data-rt="${k}"><span>${t}</span><b>${g[k].length}</b></button>`).join("")}</div>
     ${S.rtab === "short" ? `<p class="sm muted" style="margin:0 4px">Нужно больше, чем есть на складе. Что есть — уже в заказе; остальное — сигнал заказать у завода.</p>` : ""}
     <div class="rows" id="rlist" style="gap:8px"></div>
   </main><div id="rbar"></div>`;
@@ -563,7 +564,7 @@ function renderCheckout() {
   $("#app").innerHTML = `
   <header class="page-h"><h1 class="h">${store ? "Проверка заказа" : "Оформление"}</h1><p>${store ? "Заказ уйдёт на подтверждение Сардору и Кямрану, потом — на сборку на склад" : "Заказ уйдёт на подтверждение команде OMNIS"}</p></header>
   <main class="wrap" style="padding-bottom:30px">
-    <section class="card"><h2 class="h" style="font-size:22px;margin-bottom:10px">${store ? "Состав заказа" : "Состав бокса"}</h2><div id="lines" class="rows"></div><div id="ltot"></div><button class="btn btn-light" id="addmore" style="margin-top:12px">+ Добавить товары</button></section>
+    <section class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px"><h2 class="h" style="font-size:22px;margin:0">${store ? "Состав заказа" : "Состав бокса"}</h2><button class="addtop" id="addtop">+ Добавить</button></div><div id="lines" class="rows"></div><div id="ltot"></div><button class="btn btn-light" id="addmore" style="margin-top:12px">+ Добавить товары</button></section>
     ${store ? `<section class="card" style="display:flex;flex-direction:column;gap:14px"><div class="sm muted">Доставка: трансфер BILLZ со склада Omnis Warehouse в магазин OMNIS NUTRITION</div>
       <div class="field"><label for="cm">Комментарий для склада <span class="muted" style="font-weight:400">— необязательно</span></label><textarea class="inp" id="cm" rows="2" placeholder="Например: срочно, на выходные заканчивается">${esc(d.comment)}</textarea></div></section>` : `
     <section class="card" style="display:flex;flex-direction:column;gap:14px"><h2 class="h" style="font-size:22px">Доставка</h2>
@@ -583,13 +584,14 @@ function renderCheckout() {
   const drawLines = () => {
     const ls = cartLines();
     if (!ls.length) return go("catalog");
-    $("#lines").innerHTML = ls.map(({ p, q }) => { const mx = maxQty(p), short = q > mx; return `<div class="prod"><span class="no">№${p.id}</span>${thumb(p.id, p.name)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span class="nm">${esc(ruName(p.name))}</span><span class="sz">${esc(p.size)}</span>${S.kind === "store" && p.box ? `<span class="bx">коробка ${p.box} шт · ${q % p.box ? (q / p.box).toFixed(1) : q / p.box} кор.</span>` : ""}<span class="pp">${money(p.price)} <small>сум</small></span><span class="lsum">Сумма: <b>${money(p.price * q)} сум</b></span>${short ? `<span class="warn">${mx ? `На складе только ${mx} шт` : "Закончился — уберите из бокса"}</span>` : ""}</div>${short && !mx ? `<button class="add" data-rm="${p.id}" aria-label="Убрать">${ic("x", "#8C1D18")}</button>` : stepper(p.id, q)}</div>` }).join("");
+    $("#lines").innerHTML = ls.map(({ p, q }) => { const mx = maxQty(p), short = q > mx; return `<div class="prod"><span class="no">№${p.id}</span>${thumb(p.id, p.name)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span class="nm">${esc(ruName(p.name))}</span><span class="sz">${esc(p.size)}</span>${S.kind === "store" && p.box ? `<span class="bx">коробка ${p.box} шт · ${q % p.box ? (q / p.box).toFixed(1) : q / p.box} кор.</span>` : ""}<span class="pp">${money(p.price)} <small>сум</small></span><span class="lsum">Сумма: <b>${money(p.price * q)} сум</b></span>${S.kind === "store" && p.stock !== null && p.stock !== undefined ? `<span class="stk">На складе: <span class="${p.stock < 10 ? "low" : ""}">${p.stock} шт</span>${p.shop !== null && p.shop !== undefined ? ` · В магазине: ${p.shop} шт` : ""}</span>` : ""}${short ? `<span class="warn">${mx ? `На складе только ${mx} шт` : "Закончился — уберите из бокса"}</span>` : ""}${S.kind === "store" && !(short && !mx) ? `<button class="rmx" data-rm="${p.id}">Убрать</button>` : ""}</div>${short && !mx ? `<button class="add" data-rm="${p.id}" aria-label="Убрать">${ic("x", "#8C1D18")}</button>` : stepper(p.id, q)}</div>` }).join("");
     $("#ltot").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;padding-top:12px;margin-top:10px;border-top:1px solid var(--light)"><span class="sm muted">${ls.length} поз. · ${ls.reduce((a, x) => a + x.q, 0)} шт</span><span class="num" style="font-size:26px">${money(ls.reduce((a, x) => a + x.p.price * x.q, 0))} сум</span></div>`;
     bindSteppers(drawLines);
     document.querySelectorAll("#lines [data-rm]").forEach((b) => b.onclick = () => { delete S.cart[b.dataset.rm]; saveCart(); haptic(); drawLines() });
   };
   drawLines();
   $("#addmore").onclick = () => { keep(); go("catalog") };
+  $("#addtop").onclick = () => { keep(); go("catalog") };
   const keep = () => { if (store) { d.comment = $("#cm").value; return } d.phone = $("#ph").value; if ($("#city")) d.city = $("#city").value; if ($("#br")) d.bts_branch = $("#br").value; if ($("#addr")) d.address = $("#addr").value; d.comment = $("#cm").value };
   document.querySelectorAll("[data-dt]").forEach((b) => b.onclick = () => { keep(); d.type = b.dataset.dt; renderCheckout() });
   $("#send").onclick = async () => {
