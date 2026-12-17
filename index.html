@@ -107,6 +107,7 @@ body.kb nav, body.kb .cart{display:none}
 .ava.sm{width:40px;height:40px;font-size:15px}
 .link{background:none;border:0;padding:0;color:#193E75;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 .prod.off{opacity:.6}.prod.off .thumb{filter:grayscale(1)}
+.stk{order:4;width:100%;font-size:12px;font-weight:600;color:var(--muted)}.stk.low{color:#B45309}
 .soldout{align-self:flex-start;font-size:11px;font-weight:700;color:var(--bad);background:var(--badbg);border-radius:6px;padding:2px 7px}
 .act{cursor:pointer}
 
@@ -455,7 +456,7 @@ function drawList() {
     .sort((a, b) => (inStock(b) ? 1 : 0) - (inStock(a) ? 1 : 0));
   $("#plist").innerHTML = list.length ? list.slice(0, 600).map((p) => { const q = S.cart[p.id] || 0, ok = inStock(p); return `
     <div class="prod${ok ? "" : " off"}"><span class="no">№${p.id}</span>${thumb(p.id, p.name)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
-      <span class="br">${esc(p.brand)}</span><span class="nm">${esc(ruName(p.name))}</span><span class="sz">${esc(p.size)}</span><span class="pp">${money(p.price)} <small>сум</small></span>${ok ? "" : `<span class="soldout">Нет в наличии</span>`}</div>
+      <span class="br">${esc(p.brand)}</span><span class="nm">${esc(ruName(p.name))}</span><span class="sz">${esc(p.size)}</span><span class="pp">${money(p.price)} <small>сум</small></span>${S.kind === "store" && ok && p.stock !== null && p.stock !== undefined ? `<span class="stk${p.stock < 10 ? " low" : ""}">На складе: ${p.stock} шт</span>` : ""}${ok ? "" : `<span class="soldout">Нет в наличии</span>`}</div>
       ${S.browseOnly ? "" : !ok ? (q ? `<button class="add" data-rm="${p.id}" aria-label="Убрать из бокса">${ic("x", "#8C1D18")}</button>` : "") : q ? stepper(p.id, q) : `<button class="add" data-inc="${p.id}" aria-label="Добавить ${esc(p.name)}">${ic("plus", "#111F32")}</button>`}</div>` }).join("")
     + (list.length > 600 ? `<p class="sm muted" style="text-align:center">Показаны первые 600 — уточните поиск</p>` : "")
     : `<div class="card muted">Ничего не найдено</div>`;
