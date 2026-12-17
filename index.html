@@ -119,7 +119,7 @@ body.kb nav, body.kb .cart{display:none}
 .rows .prod .rh{order:4;width:100%;font-size:12px;color:var(--muted);line-height:1.45}.rows .prod .rh b{color:var(--dark)}
 .why{order:2;font-size:11.5px;font-weight:700;border-radius:7px;padding:3px 7px}.why.sale{background:var(--okbg);color:var(--ok)}.why.min{background:#EEF1F6;color:var(--navy)}
 .rows .prod .rw{order:5;width:100%;font-size:12.5px;font-weight:600;color:#B45309;background:#FFF4E5;border-radius:8px;padding:5px 8px}.rows .prod .rw.bad{color:var(--bad);background:var(--badbg)}
-.rows .prod .rm{position:absolute;right:8px;top:6px;border:none;background:none;color:var(--steel);font-size:18px;width:30px;height:30px}
+.rmx{order:6;align-self:flex-start;border:none;background:none;padding:6px 0 0;font-size:13px;font-weight:600;color:var(--bad);text-decoration:underline;text-underline-offset:3px}
 .rov{position:fixed;inset:0;background:rgba(17,31,50,.55);display:flex;align-items:center;justify-content:center;z-index:40;padding:20px}
 .rovc{background:#fff;border-radius:22px;padding:24px 22px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:14px}
 .rstp{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--steel)}.rstp.done{color:var(--dark)}.rstp .m{width:22px;text-align:center}
@@ -536,8 +536,8 @@ function renderReco() {
       const bx = box ? `<span class="bx">коробка ${box} шт${q ? ` · ${q % box ? (q / box).toFixed(1) : q / box} кор.` : ""}</span>` : "";
       const warn = l.short ? (l.wh > 0 ? `<span class="rw">⚠️ Нужно ${l.need} шт, на складе только ${l.wh}</span>` : `<span class="rw bad">Нет на складе — нужно ${l.need} шт</span>`) : "";
       return `<div class="prod${!q && l.qty > 0 ? " off" : ""}"><span class="no">№${p.id}</span>${thumb(p.id, p.name)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span class="nm">${esc(ruName(p.name))}</span><span class="sz">${esc(p.size)}</span>${bx}<span class="why ${l.why}">${l.why === "sale" ? "продаётся" : `нет в магазине · минимум ${S.reco.min}`}</span>
-        <span class="rh">Продано за ${S.reco.days} дн: <b>${l.sold}</b> · в магазине: <b>${l.shop}</b> · на складе: <b>${l.wh ?? "—"}</b></span>${warn}</div>
-        ${l.qty === 0 ? "" : q ? `${stepper(p.id, q)}<button class="rm" data-rmr="${p.id}" aria-label="Убрать">×</button>` : `<button class="add" data-inc="${p.id}" aria-label="Вернуть">${ic("plus", "#111F32")}</button>`}</div>` }).join("")
+        <span class="rh">Продано за ${S.reco.days} дн: <b>${l.sold}</b> · в магазине: <b>${l.shop}</b> · на складе: <b>${l.wh ?? "—"}</b></span>${warn}${q ? `<button class="rmx" data-rmr="${p.id}">Убрать</button>` : ""}</div>
+        ${l.qty === 0 ? "" : q ? stepper(p.id, q) : `<button class="add" data-inc="${p.id}" aria-label="Вернуть">${ic("plus", "#111F32")}</button>`}</div>` }).join("")
       : `<div class="card muted">Пусто</div>`;
     const ids = Object.keys(S.rq), units = ids.reduce((a, i) => a + S.rq[i], 0), sum = ids.reduce((a, i) => a + S.rq[i] * prod(i).price, 0);
     $("#rn").textContent = ids.length; $("#ru").textContent = units; $("#rs").textContent = money(sum);
