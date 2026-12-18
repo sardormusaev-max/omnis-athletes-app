@@ -371,7 +371,7 @@ function drawStoreHome(me, r) {
   $("#toCat").onclick = () => go("catalog");
   document.querySelectorAll("[data-chk]").forEach((b) => b.onclick = async () => {
     b.disabled = true; const t = b.innerHTML; b.textContent = "Проверяю в BILLZ…";
-    try { const r = await api("store_check", { orderId: b.dataset.chk }); if (r.closed) { okHaptic(); renderHome() } else { b.disabled = false; b.innerHTML = t; alertBox("В BILLZ этот трансфер ещё не принят. Примите его в BILLZ и нажмите ещё раз.") } }
+    try { const r = await api("store_check", { orderId: b.dataset.chk }); if (r.closed) { okHaptic(); renderHome() } else { b.disabled = false; b.innerHTML = t; alertBox(String((S.orders.find((x) => x.id === b.dataset.chk) || {}).tracking_no || "").includes(",") ? "В BILLZ приняты ещё не все трансферы этого заказа. Примите их в BILLZ и нажмите ещё раз." : "В BILLZ этот трансфер ещё не принят. Примите его в BILLZ и нажмите ещё раз.") } }
     catch (e) { b.disabled = false; b.innerHTML = t; alertBox("BILLZ не ответил. Попробуйте ещё раз через минуту.") }
   });
   document.querySelectorAll("[data-open]").forEach((x) => x.onclick = () => { const d = x.nextElementSibling; d.hidden = !d.hidden; haptic() });
@@ -955,19 +955,21 @@ function diffReasonSheet(o, t, diffs) {
 }
 async function shipStore(o) {
   const owner = S.role === "owner";
-  const t0 = await textSheet(`Отправка заказа магазина №${o.order_no}`, "Номер трансфера в BILLZ (склад → OMNIS NUTRITION). Приложение сверит его с заказом.", "Например, 1000138", "Сверить и отправить", true); if (t0 === null) return;
-  const t = t0.replace(/\D/g, "");
+  const t0 = await textSheet(`Отправка заказа магазина №${o.order_no}`, "Номер трансфера в BILLZ (склад → OMNIS NUTRITION). Если трансферов несколько — впишите все через запятую: приложение сверит их сумму с заказом.", "Например, 1000142, 1000143", "Сверить и отправить", true); if (t0 === null) return;
+  const nos = [...new Set(t0.split(/\D+/).filter((x) => x.length >= 4))].slice(0, 10);
+  if (!nos.length) { alertBox("Не вижу номера трансфера. Впишите номер из BILLZ, например 1000142."); return }
+  const t = nos.join(", "), many = nos.length > 1, trw = many ? "Трансферы" : "Трансфер";
   const go = async (extra) => {
-    try { await api("s_ship", { orderId: o.id, tracking: t, ...extra }); okHaptic(); alertBox(extra.force ? `Заказ №${o.order_no} отправлен с расхождениями. Причина передана Сардору и Кямрану.` : `Трансфер №${t} совпал с заказом. Заказ №${o.order_no} отправлен — магазин получит уведомление.`); renderOrders(); return }
+    try { await api("s_ship", { orderId: o.id, tracking: t, ...extra }); okHaptic(); alertBox(extra.force ? `Заказ №${o.order_no} отправлен с расхождениями. Причина передана Сардору и Кямрану.` : `${trw} №${t} ${many ? "совпали" : "совпал"} с заказом. Заказ №${o.order_no} отправлен — магазин получит уведомление.`); renderOrders(); return }
     catch (e) {
       const d = e.data || {};
       if (e.code === "mismatch") {
         if (owner) { const r = await diffReasonSheet(o, t, d.diffs || []); if (r) return go({ force: true, reason: r }) }
-        else alertBox(`Трансфер №${t} не совпадает с заказом №${o.order_no}:\n${(d.diffs || []).map((x) => `• ${x.name}${x.size ? " · " + x.size : ""}: в заказе ${x.order}, в трансфере ${x.transfer}`).join("\n")}\n\nИсправьте трансфер в BILLZ. Если товара не хватает — нажмите «Изменить состав», укажите причину и дождитесь согласования, потом отправьте.`);
+        else alertBox(`${trw} №${t} не ${many ? "совпадают" : "совпадает"} с заказом №${o.order_no}${many ? " (по сумме)" : ""}:\n${(d.diffs || []).map((x) => `• ${x.name}${x.size ? " · " + x.size : ""}: в заказе ${x.order}, в трансфере ${x.transfer}`).join("\n")}\n\nИсправьте трансфер в BILLZ. Если товара не хватает — нажмите «Изменить состав», укажите причину и дождитесь согласования, потом отправьте.`);
       }
-      else if (e.code === "not_found") alertBox(`Трансфер №${t} не найден в BILLZ. Проверьте номер.`);
-      else if (e.code === "route") alertBox(`Трансфер №${t} не со склада в магазин (${d.from || "?"} → ${d.to || "?"}). Нужен трансфер Omnis Warehouse → OMNIS NUTRITION.`);
-      else if (e.code === "used") alertBox(`Трансфер №${t} уже привязан к заказу №${d.order_no}.`);
+      else if (e.code === "not_found") alertBox(`Трансфер №${d.no || t} не найден в BILLZ. Проверьте номер.`);
+      else if (e.code === "route") alertBox(`Трансфер №${d.no || t} не со склада в магазин (${d.from || "?"} → ${d.to || "?"}). Нужен трансфер Omnis Warehouse → OMNIS NUTRITION.`);
+      else if (e.code === "used") alertBox(`Трансфер №${d.no || t} уже привязан к заказу №${d.order_no}.`);
       else if (e.code === "reason") alertBox("Укажите причину расхождений.");
       else if (e.code === "billz") {
         if (owner) { const r = await textSheet("BILLZ не ответил", "Трансфер не удалось сверить. Отправить без сверки? Укажите причину.", "Например: BILLZ недоступен, товар уезжает сейчас", "Отправить без сверки", true); if (r) return go({ force: true, reason: r }) }
