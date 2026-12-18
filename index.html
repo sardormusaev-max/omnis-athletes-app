@@ -176,10 +176,10 @@ const loading = () => { $("#app").innerHTML = `<div class="center"><div class="s
 
 const STATUS = {
   new: ["На рассмотрении", "b-wait"], approved: ["Подтверждён", "b-navy"], packed: ["Собран", "b-navy"], shipped: ["Отправлен", "b-navy"], received: ["Получен", "b-ok"],
-  rejected: ["Отклонён", "b-bad"], cancelled: ["Отменён", "b-bad"],
+  change_requested: ["Подтверждён", "b-navy"], rejected: ["Отклонён", "b-bad"], cancelled: ["Отменён", "b-bad"],
 };
-const STAFF_STATUS = { new: "Ждёт подтверждения", approved: "К сборке" };
-const badge = (s, staff) => `<span class="badge ${STATUS[s][1]}">${staff && STAFF_STATUS[s] ? STAFF_STATUS[s] : STATUS[s][0]}</span>`;
+const STAFF_STATUS = { new: "Ждёт подтверждения", approved: "К сборке", change_requested: "На согласовании" };
+const badge = (s, staff) => `<span class="badge ${staff && s === "change_requested" ? "b-wait" : STATUS[s][1]}">${staff && STAFF_STATUS[s] ? STAFF_STATUS[s] : STATUS[s][0]}</span>`;
 const dayNum = (d) => new Date(d).getDate();
 const monShort = (d) => ["янв","фев","мар","апр","мая","июн","июл","авг","сен","окт","ноя","дек"][new Date(d).getMonth()];
 
@@ -283,7 +283,7 @@ function renderNav() {
   else tabs = [["orders", "inbox", "Заказы"]];
   if (tabs.length < 2 || ["checkout", "done", "add", "invite"].includes(S.view)) { n.hidden = true; n.style.display = "none"; return }
   n.hidden = false; n.style.display = ""; n.style.gridTemplateColumns = `repeat(${tabs.length},1fr)`;
-  const badgeN = S.role !== "athlete" && S.counts ? (S.role === "owner" ? S.counts.new : S.counts.approved) : 0;
+  const badgeN = S.role !== "athlete" && S.counts ? (S.role === "owner" ? S.counts.new + (S.counts.change_requested || 0) : S.counts.approved) : 0;
   n.innerHTML = tabs.map(([v, i, t]) => `<button class="${S.view === v ? "on" : ""}" data-v="${v}" aria-current="${S.view === v ? "page" : "false"}">${ic(i, "currentColor", 22)}<span>${t}</span>${v === "orders" && badgeN ? `<span class="bd">${badgeN}</span>` : ""}</button>`).join("");
   n.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => go(b.dataset.v));
 }
@@ -296,7 +296,7 @@ async function drawHome([me, r]) {
   if (S.kind === "store") return drawStoreHome(me, r);
   S.me = me;
   S.orders = r.orders;
-  const active = S.orders.filter((o) => ["new", "approved", "packed", "shipped"].includes(o.status));
+  const active = S.orders.filter((o) => ["new", "approved", "change_requested", "packed", "shipped"].includes(o.status));
   const lastRejected = S.orders[0] && S.orders[0].status === "rejected" ? S.orders[0] : null;
   const name = (S.me.athlete.name || "").split(" ")[0];
   const cartN = Object.keys(S.cart).length;
@@ -331,6 +331,7 @@ function storeStatusText(o) {
   const t = {
     new: "На подтверждении у Сардора или Кямрана.",
     approved: "Подтверждён, склад собирает.",
+    change_requested: "Подтверждён, склад собирает.",
     packed: "Собран на складе, скоро отправят трансфером.",
     shipped: `Отправлен трансфером BILLZ${o.tracking_no ? ` <b>№${esc(o.tracking_no)}</b>` : ""}. Проверьте товар и примите трансфер в BILLZ — заказ здесь закроется сам.`,
   }[o.status] || "";
@@ -343,7 +344,7 @@ function storeItemsLines(o) {
 }
 function drawStoreHome(me, r) {
   S.me = me; S.orders = r.orders;
-  const active = S.orders.filter((o) => ["new", "approved", "packed", "shipped"].includes(o.status));
+  const active = S.orders.filter((o) => ["new", "approved", "change_requested", "packed", "shipped"].includes(o.status));
   const cartN = Object.keys(S.cart).length;
   $("#app").innerHTML = `
   <header class="top"><small>OMNIS NUTRITION · МАГАЗИН</small><h1 class="h">Заказ на склад</h1></header>
@@ -405,6 +406,7 @@ function boxStatusText(o) {
   const t = {
     new: "Заказ на рассмотрении у команды OMNIS. После подтверждения начнём сборку.",
     approved: "Заказ подтверждён и передан на сборку.",
+    change_requested: "Заказ подтверждён и передан на сборку.",
     packed: "Заказ собран и готовится к отправке.",
     shipped: o.delivery_type === "bts" ? `Отправлен через BTS${o.tracking_no ? ` · накладная <b>${esc(o.tracking_no)}</b>` : ""}. Получение: ${esc(o.city || "")}${o.bts_branch ? `, ${esc(o.bts_branch)}` : ""}.` : "Передан в доставку по Ташкенту.",
   }[o.status] || "";
@@ -637,7 +639,7 @@ function renderOrders() {
 async function drawOrders(r) {
   const owner = S.role === "owner";
   S.counts = r.counts; S.sOrders = r.orders;
-  const tabs = [["new", owner ? "На подтверждение" : "Ждут подтверждения", r.counts.new], ["approved", "К сборке", r.counts.approved], ["packed", "Собраны", r.counts.packed], ["shipped", "В пути", r.counts.shipped], ["done", "Архив", 0]];
+  const tabs = [["new", owner ? "На подтверждение" : "Ждут подтверждения", r.counts.new], ["change_requested", "На согласовании", r.counts.change_requested || 0], ["approved", "К сборке", r.counts.approved], ["packed", "Собраны", r.counts.packed], ["shipped", "В пути", r.counts.shipped], ["done", "Архив", 0]];
   $("#app").innerHTML = `
   <header class="page-h"><h1 class="h">Заказы</h1><p>${owner ? "Руководитель" : "Менеджер"} · ${esc(S.me.name || "")}</p></header>
   <div class="chips" style="padding:8px 16px 12px">${tabs.map(([k, t, n]) => `<button class="chip ${S.filter === k ? "on" : ""}" data-f="${k}">${t}${n ? ` · ${n}` : ""}</button>`).join("")}</div>
@@ -654,6 +656,69 @@ function billzLine(o) {
     return `<br>🧾 Чек BILLZ: <b>#${esc(o.billz_order_no)}</b>${t ? ` · ${p(t.getUTCDate())}.${p(t.getUTCMonth() + 1)}, ${p(t.getUTCHours())}:${p(t.getUTCMinutes())}` : ""}`; }
   return o.status === "received" ? `<br><span style="color:var(--bad);font-weight:600">🧾 Чек BILLZ: не проведён</span>` : "";
 }
+// Правка состава сборщиком: на согласовании — предложение и причина; после решения — кто и что решил
+function changeBlock(o) {
+  const cr = o.change_request; if (!cr || !cr.status) return "";
+  const lines = (cr.lines || []).map((l) => `<br>• ${esc(l.name)}${l.size ? " · " + esc(l.size) : ""} — ${Number(l.from) === 0 ? `<b>добавить ${l.to} шт</b>` : Number(l.to) === 0 ? "<b>убрать</b>" : `${l.from} → <b>${l.to} шт</b>`}`).join("");
+  if (cr.status === "pending") return `<div class="sm" style="background:var(--waitbg);color:var(--wait);border-radius:12px;padding:10px 12px;line-height:1.5"><b>✏️ ${esc(cr.by_name || "Сборщик")} предлагает изменить состав</b>${lines}<br>Причина: ${esc(cr.comment || "")}</div>`;
+  const ok = cr.status === "approved";
+  return `<div class="sm" style="background:${ok ? "#E3F1E8" : "var(--light)"};color:${ok ? "#1F6B44" : "var(--muted)"};border-radius:12px;padding:10px 12px;line-height:1.5"><b>${ok ? "✅ Правка согласована" : "❌ Правка отклонена"}${cr.reviewed_name ? ` (${esc(cr.reviewed_name)})` : ""}</b>${ok ? lines : ""}<br>Предложил ${esc(cr.by_name || "сборщик")}: ${esc(cr.comment || "")}${cr.note ? `<br>Ответ: ${esc(cr.note)}` : ""}</div>`;
+}
+// Изменение состава подтверждённого заказа: количество, убрать, добавить. Сборщик — с обязательной причиной, уходит на согласование.
+async function changeOrder(o) {
+  const owner = S.role === "owner", store = isStoreO(o), maxQ = store ? 9999 : 99;
+  try { await loadCatalog() } catch (e) {}
+  const q = {}; o.items.forEach((i) => q[i.id] = i.qty);
+  const add = []; let search = "", comment = "";
+  const bg = document.createElement("div"); bg.className = "sheet-bg";
+  const changed = () => o.items.some((i) => q[i.id] !== i.qty) || add.length > 0;
+  const step = (k, n, kind) => `<div class="step"><button data-${kind}m="${k}" aria-label="Меньше">−</button><input value="${n}" readonly aria-label="Количество"><button data-${kind}p="${k}" aria-label="Больше">+</button></div>`;
+  const row = (i) => { const n = q[i.id], off = n === 0;
+    return `<div class="item" style="align-items:center;padding:8px 0${off ? ";opacity:.45" : ""}"><div style="display:flex;gap:8px;align-items:center;min-width:0">${thumb(i.product_id, i.name, "thumb sm")}<div style="min-width:0"><div class="n" style="font-size:13px${off ? ";text-decoration:line-through" : ""}">${esc(i.name)}</div><div class="d">${esc(i.size)}${i.qty !== n ? ` · <b style="color:var(--wait)">было ${i.qty}</b>` : ""}</div>${i.stock !== null && i.stock !== undefined ? `<div class="sm muted">На складе: ${i.stock} шт</div>` : ""}</div></div>
+      ${off ? `<button class="btn btn-light" data-back="${i.id}" style="width:auto;padding:8px 12px">Вернуть</button>` : `<div style="display:flex;gap:6px;align-items:center">${step(i.id, n, "")}<button class="add" data-x="${i.id}" aria-label="Убрать позицию">${ic("x", "#8C1D18")}</button></div>`}</div>` };
+  const draw = () => {
+    const have = new Set([...o.items.map((i) => i.product_id), ...add.map((a) => a.product_id)]);
+    const found = search.trim().length >= 2 ? (S.catalog || []).filter((p) => !have.has(p.id) && `${p.brand} ${p.name} ${p.size}`.toLowerCase().includes(search.trim().toLowerCase())).slice(0, 8) : [];
+    const left = o.items.filter((i) => q[i.id] > 0).length + add.length;
+    bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Изменить состав" style="display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto">
+      <h2 class="h" style="font-size:24px;margin:0">Заказ №${o.order_no} · изменить состав</h2>
+      <div class="sm muted">${esc(o.athletes?.name || "")}${owner ? " · изменение применится сразу" : " · уйдёт на согласование Сардору и Кямрану"}</div>
+      <div>${o.items.map(row).join("")}${add.map((a, k) => `<div class="item" style="align-items:center;padding:8px 0"><div style="min-width:0"><div class="n" style="font-size:13px">${esc(a.name)}</div><div class="d">${esc(a.size)} · <b style="color:var(--wait)">добавлено</b></div></div><div style="display:flex;gap:6px;align-items:center">${step(k, a.qty, "a")}<button class="add" data-ax="${k}" aria-label="Убрать">${ic("x", "#8C1D18")}</button></div></div>`).join("")}</div>
+      <div class="field"><label for="csrch">Добавить товар</label><input class="inp" id="csrch" placeholder="Название, от 2 букв" value="${esc(search)}" autocomplete="off"></div>
+      ${found.map((p) => `<button class="btn btn-light" data-addp="${p.id}" style="text-align:left;justify-content:flex-start">+ ${esc(p.brand)} · ${esc(p.name)} · ${esc(p.size)}${p.stock !== null && p.stock !== undefined ? ` <span class="muted">· на складе ${p.stock}</span>` : ""}</button>`).join("")}
+      ${left ? "" : `<div class="sm" style="background:var(--badbg);color:var(--bad);border-radius:12px;padding:10px 12px">Нельзя убрать все позиции.</div>`}
+      <div class="field"><label for="ccom">Почему меняете${owner ? " — увидит " + (store ? "магазин" : "атлет") : " — увидят Сардор и Кямран"}</label><textarea class="inp" id="ccom" rows="2" placeholder="Например: Джем Вишня — на складе только 2 шт">${esc(comment)}</textarea></div>
+      <button class="btn btn-navy" id="csave" ${left && changed() ? "" : "disabled"}>${owner ? "Применить изменения" : "Отправить на согласование"}</button><button class="btn btn-light" id="cno">Отмена</button></div>`;
+    const si = bg.querySelector("#csrch"); si.oninput = () => { search = si.value; const pos = si.selectionStart; draw(); const n = bg.querySelector("#csrch"); n.focus(); n.setSelectionRange(pos, pos) };
+    const ci = bg.querySelector("#ccom"); ci.oninput = () => { comment = ci.value };
+    bg.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { const k = b.dataset.m; if (q[k] > 1) { q[k]--; haptic(); draw() } });
+    bg.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => { const k = b.dataset.p; if (q[k] < maxQ) { q[k]++; haptic(); draw() } });
+    bg.querySelectorAll("[data-x]").forEach((b) => b.onclick = () => { q[b.dataset.x] = 0; haptic(); draw() });
+    bg.querySelectorAll("[data-back]").forEach((b) => b.onclick = () => { const i = o.items.find((x) => String(x.id) === b.dataset.back); q[b.dataset.back] = i.qty; haptic(); draw() });
+    bg.querySelectorAll("[data-am]").forEach((b) => b.onclick = () => { const a = add[b.dataset.am]; if (a.qty > 1) { a.qty--; haptic(); draw() } });
+    bg.querySelectorAll("[data-ap]").forEach((b) => b.onclick = () => { const a = add[b.dataset.ap]; if (a.qty < maxQ) { a.qty++; haptic(); draw() } });
+    bg.querySelectorAll("[data-ax]").forEach((b) => b.onclick = () => { add.splice(Number(b.dataset.ax), 1); haptic(); draw() });
+    bg.querySelectorAll("[data-addp]").forEach((b) => b.onclick = () => { const p = S.catalog.find((x) => x.id == b.dataset.addp); add.push({ product_id: p.id, name: `${p.brand} · ${p.name}`, size: p.size, qty: 1 }); search = ""; haptic(); draw() });
+    bg.querySelector("#cno").onclick = () => bg.remove();
+    bg.querySelector("#csave").onclick = async () => {
+      if (!comment.trim()) { bg.querySelector("#ccom").focus(); return alertBox("Напишите, почему меняете состав.") }
+      const b = bg.querySelector("#csave"); b.disabled = true; b.textContent = "Отправляю…";
+      const qty = {}; o.items.filter((i) => q[i.id] !== i.qty).forEach((i) => qty[i.id] = q[i.id]);
+      try {
+        const r = await api("s_propose_change", { orderId: o.id, qty, add: add.map((a) => ({ product_id: a.product_id, qty: a.qty })), comment: comment.trim() });
+        bg.remove(); okHaptic();
+        alertBox(r.applied ? `Состав заказа №${o.order_no} изменён.` : `Правка заказа №${o.order_no} отправлена на согласование. Пока её не согласуют, заказ нельзя собрать и отправить.`);
+        renderOrders();
+      } catch (e) {
+        b.disabled = false; b.textContent = owner ? "Применить изменения" : "Отправить на согласование";
+        if (e.code === "state") { bg.remove(); alertBox("Статус заказа уже изменился. Обновляю список."); return renderOrders() }
+        alertBox({ no_changes: "Вы ничего не изменили.", empty: "Нельзя убрать все позиции.", duplicate: "Этот товар уже есть в заказе — измените его количество.", product_unavailable: "Товар недоступен в каталоге.", comment: "Напишите, почему меняете состав." }[e.code] || "Не удалось отправить.");
+      }
+    };
+  };
+  bg.onclick = (e) => { if (e.target === bg) bg.remove() };
+  document.body.appendChild(bg); draw();
+}
 function orderCardStaff(o, owner) {
   const store = isStoreO(o);
   const deliv = store ? `🏬 Магазин OMNIS NUTRITION · трансфер BILLZ со склада${o.tracking_no ? ` <b>№${esc(o.tracking_no)}</b>` : ""}` : o.delivery_type === "bts" ? `BTS · ${esc(o.city || "")}${o.bts_branch ? `, ${esc(o.bts_branch)}` : ""}` : `Ташкент · ${esc(o.address || "")}`;
@@ -662,7 +727,8 @@ function orderCardStaff(o, owner) {
   if (!owner && o.status === "new") acts.push(`<div class="sm muted" style="text-align:center;padding:4px">Ждёт подтверждения руководителя</div>`);
   if (o.status === "approved") acts.push(`<button class="btn btn-dark" data-act="pack" data-id="${o.id}">Собран</button>`);
   if (o.status === "approved" || o.status === "packed") acts.push(`<button class="btn btn-navy" data-act="ship" data-id="${o.id}">${store ? "Трансфер создан — отправить" : o.delivery_type === "bts" ? "Отправлен BTS" : "Передан курьеру"}</button>`);
-  if (o.status === "approved" || o.status === "packed") acts.push(`<button class="btn btn-light" data-act="return" data-id="${o.id}">↩️ Вернуть на доработку</button>`);
+  if (o.status === "approved" || o.status === "packed") acts.push(`<button class="btn btn-light" data-act="propose" data-id="${o.id}">✏️ Изменить состав${owner ? "" : " — на согласование"}</button>`);
+  if (o.status === "change_requested") acts.push(owner ? `<button class="btn btn-navy" data-act="cr_ok" data-id="${o.id}">${ic("check", "#fff")} Согласовать правку</button><button class="btn btn-light" data-act="cr_no" data-id="${o.id}" style="color:var(--bad)">Отклонить правку</button>` : `<div class="sm muted" style="text-align:center;padding:4px">Правка ждёт согласования Сардора или Кямрана</div>`);
   if (owner && o.status === "approved") acts.push(`<button class="btn btn-light" data-act="reject" data-id="${o.id}" style="color:var(--bad)">Отклонить</button>`);
   if (owner && o.status === "packed") acts.push(`<button class="btn btn-light" data-act="cancel" data-id="${o.id}" style="color:var(--bad)">Отменить</button>`);
   if (!store && owner && ["shipped", "received"].includes(o.status) && !o.billz_order_no) acts.push(`<button class="btn btn-dark" data-billz="${o.id}">🧾 Провести в BILLZ</button>`);
@@ -676,6 +742,7 @@ function orderCardStaff(o, owner) {
       <div class="sm muted">Заказ №${o.order_no} · ${dt(o.created_at)}${o.edited_at ? ` · изменён ${dt(o.edited_at)}` : ""}</div></div>${badge(o.status, true)}</div>
     ${o.status === "new" && o.rework_reason ? `<div class="sm" style="background:var(--waitbg);color:var(--wait);border-radius:12px;padding:10px 12px;line-height:1.5"><b>↩️ Возвращён на доработку${o.rework_at ? ` ${dt(o.rework_at)}` : ""}</b><br>${esc(o.rework_reason)}</div>` : ""}
     ${ctx}
+    ${changeBlock(o)}
     <div>${o.items.map((i) => `<div class="item" style="padding:7px 0"><div style="display:flex;gap:8px;align-items:center;min-width:0">${thumb(i.product_id, i.name, "thumb sm")}<div><div class="n" style="font-size:13px">${esc(i.name)}</div><div class="d">${esc(i.size)} · <b style="color:var(--dark)">${i.qty} шт</b>${i.received_qty !== null && i.received_qty !== undefined ? ` · принято ${i.received_qty !== i.qty ? `<b style="color:var(--bad)">${i.received_qty}</b>` : i.received_qty}` : ""}</div>${i.stock !== null && i.stock !== undefined && i.qty > i.stock ? `<div class="sm" style="color:var(--bad);font-weight:600">На складе не хватает: есть ${i.stock} шт</div>` : ""}</div></div>${owner ? `<span class="num" style="font-size:17px;white-space:nowrap">${money(i.amount)}</span>` : ""}</div>`).join("")}</div>
     ${owner ? `<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="sm muted">Итого по рознице</span><span class="num" style="font-size:26px">${money(o.total)} сум</span></div>` : ""}
     ${store && o.transfer_check && ((o.transfer_check.diffs || []).length || o.transfer_check.billz_error) ? `<div class="sm" style="background:var(--badbg);color:var(--bad);border-radius:12px;padding:10px 12px;line-height:1.5"><b>${o.transfer_check.billz_error ? "Отправлен без сверки с BILLZ" : `Отправлен с расхождениями: ${o.transfer_check.diffs.length} поз.`}</b>${o.transfer_check.reason ? `<br>Причина${o.transfer_check.by_name ? ` (${esc(o.transfer_check.by_name)})` : ""}: ${esc(o.transfer_check.reason)}` : ""}${(o.transfer_check.diffs || []).map((x) => `<br>${esc(x.name)}${x.size ? " · " + esc(x.size) : ""}: заказ ${x.order}, трансфер ${x.transfer}`).join("")}</div>` : ""}
@@ -773,6 +840,15 @@ async function staffAct(act, id) {
   const o = S.sOrders.find((x) => x.id === id);
   let extra = {};
   if (act === "edit") return editOrder(o);
+  if (act === "propose") return changeOrder(o);
+  if (act === "cr_ok" || act === "cr_no") {
+    const ok = act === "cr_ok"; let note = "";
+    if (ok) { if (!(await confirmBox(`Согласовать правку заказа №${o.order_no}? Состав изменится, ${o.change_request?.by_name || "сборщик"} получит уведомление.`))) return }
+    else { const t = await textSheet(`Отклонить правку заказа №${o.order_no}`, "Комментарий сборщику — необязательно", "Например: собери как есть, джем довезут завтра", "Отклонить правку", false); if (t === null) return; note = t }
+    try { await api("s_change_review", { orderId: id, ok, note }); okHaptic(); renderOrders() }
+    catch (e) { alertBox(e.code === "state" ? "Правку уже рассмотрели. Обновляю список." : "Не удалось сохранить."); renderOrders() }
+    return;
+  }
   if (act === "return") { const t = await textSheet(`Вернуть заказ №${o.order_no}`, "Что нужно изменить — увидят руководители", "Например: Джем Вишня — на складе только 2 шт, в заказе 4", "Вернуть на доработку", true); if (t === null) return; extra.reason = t }
   if (act === "approve") { if (!(await confirmBox(`Подтвердить ${isStoreO(o) ? "заказ магазина" : "заказ"} №${o.order_no} (${o.athletes?.name || ""}) на ${money(o.total)} сум? Он уйдёт Диёру на сборку.`))) return }
   if (act === "pack") { if (!(await confirmBox(`Заказ №${o.order_no} собран?`))) return }
@@ -796,7 +872,7 @@ function diffReasonSheet(o, t, diffs) {
     bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Трансфер не совпадает с заказом" style="display:flex;flex-direction:column;gap:12px;max-height:88vh;overflow:auto">
       <h2 class="h" style="font-size:24px;margin:0">Трансфер №${esc(t)} не совпадает с заказом №${o.order_no}</h2>
       <div>${rows}</div>
-      <div class="sm muted">Ошиблись в трансфере — исправьте его в BILLZ и отправьте ещё раз. Если изменили количество намеренно — напишите причину, её получат Сардор и Кямран.</div>
+      <div class="sm muted">Ошиблись в трансфере — исправьте его в BILLZ и отправьте ещё раз. Отправить как есть можно только с причиной — она сохранится в заказе.</div>
       <div class="field"><label for="dr">Причина</label><textarea class="inp" id="dr" rows="3" placeholder="Например: Джем Вишня — на складе только 2 шт"></textarea></div>
       <button class="btn btn-dark" id="drok">Отправить с расхождениями</button><button class="btn btn-light" id="drno">Отмена — исправлю трансфер</button></div>`;
     document.body.appendChild(bg);
@@ -814,7 +890,10 @@ async function shipStore(o) {
     try { await api("s_ship", { orderId: o.id, tracking: t, ...extra }); okHaptic(); alertBox(extra.force ? `Заказ №${o.order_no} отправлен с расхождениями. Причина передана Сардору и Кямрану.` : `Трансфер №${t} совпал с заказом. Заказ №${o.order_no} отправлен — магазин получит уведомление.`); renderOrders(); return }
     catch (e) {
       const d = e.data || {};
-      if (e.code === "mismatch") { const r = await diffReasonSheet(o, t, d.diffs || []); if (r) return go({ force: true, reason: r }) }
+      if (e.code === "mismatch") {
+        if (owner) { const r = await diffReasonSheet(o, t, d.diffs || []); if (r) return go({ force: true, reason: r }) }
+        else alertBox(`Трансфер №${t} не совпадает с заказом №${o.order_no}:\n${(d.diffs || []).map((x) => `• ${x.name}${x.size ? " · " + x.size : ""}: в заказе ${x.order}, в трансфере ${x.transfer}`).join("\n")}\n\nИсправьте трансфер в BILLZ. Если товара не хватает — нажмите «Изменить состав», укажите причину и дождитесь согласования, потом отправьте.`);
+      }
       else if (e.code === "not_found") alertBox(`Трансфер №${t} не найден в BILLZ. Проверьте номер.`);
       else if (e.code === "route") alertBox(`Трансфер №${t} не со склада в магазин (${d.from || "?"} → ${d.to || "?"}). Нужен трансфер Omnis Warehouse → OMNIS NUTRITION.`);
       else if (e.code === "used") alertBox(`Трансфер №${t} уже привязан к заказу №${d.order_no}.`);
