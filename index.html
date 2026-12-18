@@ -755,7 +755,7 @@ function pickList(o) {
         ${open === k ? `<div style="display:flex;gap:10px;align-items:center;padding:6px 0 12px 40px"><span class="sm">Сколько есть:</span><div class="step"><button data-sm="${k}" aria-label="Меньше">−</button><input value="${i.picked_qty ?? 0}" readonly aria-label="Собрано"><button data-sp="${k}" aria-label="Больше">+</button></div><button class="btn btn-light" data-sclr="${k}" style="width:auto;padding:8px 12px">Снять</button></div>` : `${!d ? `<div style="padding:0 0 8px 40px"><button class="link sm" data-short="${k}">Не хватает — указать, сколько есть</button></div>` : ""}`}` }).join("") : `<div class="muted" style="padding:20px 0;text-align:center">Всё отмечено 👍</div>`}</div>
       <div style="position:sticky;bottom:0;background:#fff;padding:12px 0 4px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--light)">
         ${short.length ? `<div class="sm" style="color:var(--wait);font-weight:600">Не хватает: ${short.length} поз.</div>` : ""}
-        <button class="btn ${marked === n ? "btn-dark" : "btn-light"}" id="pkgo" ${marked === n ? "" : "disabled"}>${marked < n ? `Отметьте все позиции · осталось ${n - marked}` : short.length ? (S.role === "owner" ? "Изменить состав и закончить" : "Отправить правку на согласование") : "✅ Заказ собран"}</button>
+        ${marked < n ? `<div style="text-align:center;font-weight:700;font-size:16px;padding:10px 0">Осталось отметить: ${n - marked}</div>` : `<button class="btn btn-dark" id="pkgo">${short.length ? (S.role === "owner" ? "Изменить состав и закончить" : "Отправить правку на согласование") : "✅ Заказ собран"}</button>`}
       </div></div>`;
     bg.querySelector(".sheet").scrollTop = scroll;
     bg.querySelector("#pkx").onclick = () => { bg.remove(); renderOrders() };
@@ -766,7 +766,7 @@ function pickList(o) {
     bg.querySelectorAll("[data-sp]").forEach((b) => b.onclick = () => { const i = o.items[b.dataset.sp]; const v = (i.picked_qty ?? 0) + 1; if (v <= i.qty) { haptic(); if (v === i.qty) open = null; save(i, v) } });
     bg.querySelectorAll("[data-sclr]").forEach((b) => b.onclick = () => { open = null; haptic(); save(o.items[b.dataset.sclr], null) });
     const go = bg.querySelector("#pkgo");
-    go.onclick = async () => {
+    if (go) go.onclick = async () => {
       if (short.length) {
         bg.remove();
         const init = {}; short.forEach((i) => init[i.id] = Number(i.picked_qty));
