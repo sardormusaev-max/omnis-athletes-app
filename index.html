@@ -287,8 +287,7 @@ function renderNav() {
   const n = $("#nav");
   let tabs;
   if (S.role === "athlete") tabs = S.kind === "store" ? [["home", "box", "Заказы"], ["catalog", "grid", "Каталог"]] : [["home", "box", "Мои заказы"], ["catalog", "grid", "Каталог"], ["profile", "user", "Профиль"]];
-  else if (S.role === "owner") tabs = [["orders", "inbox", "Заказы"], ["athletes", "users", "Атлеты"]];
-  else tabs = [["orders", "inbox", "Заказы"]];
+  else tabs = [["orders", "inbox", "Заказы"], ["athletes", "users", "Атлеты"]]; // менеджер (Диёр) — «Атлеты» только просмотр
   if (tabs.length < 2 || ["checkout", "done", "add", "invite"].includes(S.view)) { n.hidden = true; n.style.display = "none"; return }
   n.hidden = false; n.style.display = ""; n.style.gridTemplateColumns = `repeat(${tabs.length},1fr)`;
   const badgeN = S.role !== "athlete" && S.counts ? (S.role === "owner" ? S.counts.new + (S.counts.change_requested || 0) : S.counts.approved) : 0;
@@ -999,14 +998,15 @@ async function drawAthletes(r) {
   $("#app").innerHTML = `
   <header class="page-h"><h1 class="h">Атлеты</h1><p>${r.athletes.filter((a) => a.active).length} активных · нажмите на атлета, чтобы увидеть историю</p></header>
   <main class="wrap" style="padding-bottom:20px">
-    <button class="btn btn-navy" id="add">${ic("plus", "#fff")} Добавить атлета</button>
+    ${S.role === "owner" ? `<button class="btn btn-navy" id="add">${ic("plus", "#fff")} Добавить атлета</button>` : ""}
     ${r.athletes.map((a) => `<button class="act" data-a="${a.id}">${avatar(a.photo, a.name, "sm")}<div style="flex:1;min-width:0"><div style="font-weight:700">${esc(a.name)}</div>
       <div class="sm muted">${[a.sport, a.tg_username ? "@" + a.tg_username : null].filter(Boolean).map(esc).join(" · ") || "&nbsp;"}</div><div class="sm" style="color:#193E75;margin-top:2px">${sub(a)}</div></div>${st(a)}</button>`).join("")}
   </main>`;
-  $("#add").onclick = () => go("add", { edit: null });
+  const ad = $("#add"); if (ad) ad.onclick = () => go("add", { edit: null });
   document.querySelectorAll("[data-a]").forEach((b) => b.onclick = () => go("invite", { athlete: S.athletes.find((a) => a.id === b.dataset.a) }));
 }
 function renderAdd() {
+  if (S.role !== "owner") return go("athletes"); // менеджеру — только просмотр
   const e = S.edit || null; // режим редактирования карточки
   const v = (x) => esc(x || "");
   $("#app").innerHTML = `
@@ -1054,7 +1054,7 @@ async function drawInvite(r) {
   <header class="page-h" style="display:flex;gap:14px;align-items:center">${avatar(a.photo, a.name)}<div style="min-width:0"><h1 class="h">${esc(a.name)}</h1><p>${[a.sport, a.tg_username ? "@" + a.tg_username : null, a.phone, a.birth_date ? `ДР ${dt(a.birth_date)}` : null].filter(Boolean).map(esc).join(" · ")}${a.tg_id ? "" : " · ещё не подключён к боту"}</p></div></header>
   ${a.bio || a.instagram ? `<div class="wrap" style="padding-top:0;padding-bottom:0"><section class="card sm" style="line-height:1.5">${a.instagram ? `Instagram: <a href="https://instagram.com/${esc(a.instagram)}" target="_blank">@${esc(a.instagram)}</a>` : ""}${a.bio && a.instagram ? "<br>" : ""}${a.bio ? esc(a.bio).replace(/\n/g, "<br>") : ""}</section></div>` : ""}
   <main class="wrap" style="padding-bottom:30px">
-    <button class="btn btn-light" id="edit">✏️ Редактировать карточку</button>
+    ${S.role === "owner" ? `<button class="btn btn-light" id="edit">✏️ Редактировать карточку</button>` : ""}
     <section class="card"><h2 class="h" style="font-size:22px;margin-bottom:4px">История заказов</h2>
       ${months.length ? months.map((m) => `<div style="border-top:1px solid var(--light)"><button data-open class="act" style="padding:12px 0;border-radius:0;background:none">
         <div style="flex:1;min-width:0"><div style="font-weight:700;text-transform:capitalize">${monthName(m.period)}</div><div class="sm muted">${m.count} заказ(а)</div></div><span class="num" style="font-size:22px;white-space:nowrap">${money(m.total)} сум</span></button>
@@ -1070,15 +1070,15 @@ async function drawInvite(r) {
       <p class="sm muted" style="margin:0">Если атлета нет в группе — отправьте ему ссылку. Она открывает бота и привязывает его Telegram.</p>
       <div class="sm" style="background:var(--light);border-radius:12px;padding:12px;word-break:break-all">${esc(a.invite)}</div>
       <button class="btn btn-navy" id="share">${ic("link", "#fff")} Отправить в Telegram</button><button class="btn btn-light" id="copy">Скопировать</button></section>` : ""}
-    ${a.tg_id ? `<button class="btn btn-light" id="reinv">Отвязать Telegram (если сменил аккаунт)</button>` : ""}
-    <button class="btn btn-light" id="tog" style="color:${a.active ? "var(--bad)" : "var(--ok)"}">${a.active ? "Отключить атлета" : "Включить атлета"}</button>
+    ${S.role === "owner" ? `${a.tg_id ? `<button class="btn btn-light" id="reinv">Отвязать Telegram (если сменил аккаунт)</button>` : ""}
+    <button class="btn btn-light" id="tog" style="color:${a.active ? "var(--bad)" : "var(--ok)"}">${a.active ? "Отключить атлета" : "Включить атлета"}</button>` : ""}
   </main>`;
   document.querySelectorAll("[data-open]").forEach((x) => x.onclick = (e) => { e.stopPropagation(); const d = x.nextElementSibling; d.hidden = !d.hidden; haptic() });
   const sh = $("#share"); if (sh) sh.onclick = () => { const u = `https://t.me/share/url?url=${encodeURIComponent(a.invite)}&text=${encodeURIComponent("Ваша ссылка в OMNIS Box — бот для заказа спортивного питания OMNIS")}`; try { tg.openTelegramLink(u) } catch (e) { window.open(u) } };
   const cp = $("#copy"); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(a.invite); okHaptic(); cp.textContent = "Скопировано" } catch (e) { alertBox(a.invite) } };
-  $("#edit").onclick = () => go("add", { edit: a });
+  const ed = $("#edit"); if (ed) ed.onclick = () => go("add", { edit: a });
   const ri = $("#reinv"); if (ri) ri.onclick = async () => { if (!(await confirmBox("Отвязать текущий Telegram и создать новую ссылку?"))) return; await api("s_new_invite", { athleteId: a.id }); renderInvite() };
-  $("#tog").onclick = async () => { if (!(await confirmBox(a.active ? "Отключить атлета? Он не сможет заказывать." : "Включить атлета?"))) return; await api("s_toggle_athlete", { athleteId: a.id }); okHaptic(); renderInvite() };
+  const tgl = $("#tog"); if (tgl) tgl.onclick = async () => { if (!(await confirmBox(a.active ? "Отключить атлета? Он не сможет заказывать." : "Включить атлета?"))) return; await api("s_toggle_athlete", { athleteId: a.id }); okHaptic(); renderInvite() };
 }
 
 // ---------- клавиатура ----------
