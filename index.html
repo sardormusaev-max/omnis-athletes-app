@@ -204,7 +204,10 @@ const DOWN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke
 
 const S = { view: "home", role: null, catalog: null, cart: {}, q: "", cat: "Все", brand: "Все", filter: "new" };
 try { S.cart = JSON.parse(localStorage.getItem("omnis_box_cart") || "{}") || {} } catch (e) {}
-const saveCart = () => { try { localStorage.setItem("omnis_box_cart", JSON.stringify(S.cart)) } catch (e) {} };
+// корзина: на устройстве + копия в облаке Telegram (24.12.2026 — набранный заказ не должен пропадать)
+const cloud = () => { try { const c = tg && tg.CloudStorage; return c && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9") ? c : null } catch (e) { return null } };
+const saveCart = () => { const v = JSON.stringify(S.cart || {}); try { localStorage.setItem("omnis_box_cart", v) } catch (e) {} try { const c = cloud(); if (c) { if (v.length > 2 && v.length < 4000) c.setItem("box_cart", v); else c.removeItem("box_cart") } } catch (e) {} };
+function pullCloudCart(done) { try { const c = cloud(); if (!c || Object.keys(S.cart || {}).length) return done && done(); c.getItem("box_cart", (err, v) => { try { if (!err && v) { const o = JSON.parse(v); if (o && typeof o === "object" && Object.keys(o).length) { S.cart = o; localStorage.setItem("omnis_box_cart", v) } } } catch (e) {} done && done() }) } catch (e) { done && done() } }
 
 // Только чтение — их ответы можно держать в кэше экранов. Любое другое действие (заказ, подтверждение, сборка, BILLZ, правка атлета) сбрасывает кэш.
 const READ_ACTIONS = new Set(["init", "catalog", "my_orders", "profile", "s_orders", "s_athletes", "s_athlete_history", "s_billz_preview"]);
@@ -867,6 +870,9 @@ function textSheet(title, label, placeholder, btn, required) {
 // Правка состава заказа «На рассмотрении» (только руководители): количество и удаление позиций
 function editOrder(o) {
   const q = {}; o.items.forEach((i) => q[i.id] = i.qty);
+  // черновик правки: не пропадает, если окно закрыли без сохранения
+  const EK = "omnis_edit_" + o.id, sig = JSON.stringify(o.items.map((i) => [i.id, i.qty]));
+  try { const dr = JSON.parse(localStorage.getItem(EK) || "null"); if (dr && dr.sig === sig) Object.keys(q).forEach((k) => { if (dr.q && k in dr.q) q[k] = dr.q[k] }) } catch (e) {}
   const bg = document.createElement("div"); bg.className = "sheet-bg";
   const total = () => o.items.reduce((s, i) => s + q[i.id] * Number(i.price), 0);
   const row = (i) => { const n = q[i.id], off = n === 0, low = i.stock !== null && i.stock !== undefined && n > i.stock;
@@ -874,6 +880,7 @@ function editOrder(o) {
       ${off ? `<button class="btn btn-light" data-back="${i.id}" style="width:auto;padding:8px 12px">Вернуть</button>` : `<div style="display:flex;gap:6px;align-items:center"><div class="step"><button data-m="${i.id}" aria-label="Меньше">−</button><input value="${n}" readonly aria-label="Количество"><button data-p="${i.id}" aria-label="Больше">+</button></div><button class="add" data-x="${i.id}" aria-label="Убрать позицию">${ic("x", "#8C1D18")}</button></div>`}</div>` };
   const draw = () => {
     const left = o.items.filter((i) => q[i.id] > 0).length, changed = o.items.some((i) => q[i.id] !== i.qty);
+    try { if (changed) localStorage.setItem(EK, JSON.stringify({ sig, q, ts: Date.now() })); else localStorage.removeItem(EK) } catch (e) {}
     bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Изменить заказ" style="display:flex;flex-direction:column;gap:12px;max-height:88vh;overflow:auto">
       <h2 class="h" style="font-size:26px;margin:0">Заказ №${o.order_no} · изменить</h2>
       <div class="sm muted">${esc(o.athletes?.name || "")} · цены — как в заказе</div>
@@ -893,7 +900,7 @@ function editOrder(o) {
       if (!(await confirmBox(`Сохранить изменения в заказе №${o.order_no} (позиций изменено: ${ch.length})? Новая сумма ${money(total())} сум. ${isStoreO(o) ? "Магазин" : "Атлет"} получит уведомление.`))) return;
       const b = bg.querySelector("#esave"); b.disabled = true; b.textContent = "Сохраняю…";
       const body = {}; ch.forEach((i) => body[i.id] = q[i.id]);
-      try { await api("s_edit_order", { orderId: o.id, qty: body, note: draw.note || "" }); bg.remove(); okHaptic(); renderOrders() }
+      try { await api("s_edit_order", { orderId: o.id, qty: body, note: draw.note || "" }); try { localStorage.removeItem(EK) } catch (e) {} bg.remove(); okHaptic(); renderOrders() }
       catch (e) {
         b.disabled = false; b.textContent = "Сохранить изменения";
         if (e.code === "stock") { const s = (e.data.short || []).map((x) => { const i = o.items.find((y) => y.product_id === x.id); return `${i ? i.name : "Товар"}: на складе ${x.stock} шт` }).join("\n"); return alertBox(`Не хватает на складе:\n${s}`) }
@@ -1140,7 +1147,7 @@ async function boot() {
   if (!tg || !tg.initData) { $("#app").innerHTML = `<div class="center"><h1 class="h" style="font-size:30px">Откройте через Telegram</h1><p class="muted" style="margin:0">OMNIS Box работает внутри бота @omnis_athletes_bot.</p></div>`; return }
   try {
     const r = await api("init");
-    if (r.role === "athlete") { S.role = "athlete"; S.kind = r.kind || "athlete"; S.me = r; S.view = "home"; try { await loadCatalog() } catch (e) {} render(); checkHome(); return }
+    if (r.role === "athlete") { S.role = "athlete"; S.kind = r.kind || "athlete"; S.me = r; S.view = "home"; try { await loadCatalog() } catch (e) {} render(); checkHome(); pullCloudCart(() => { if (Object.keys(S.cart || {}).length) render() }); return }
     if (r.role === "owner" || r.role === "ops") { S.role = r.role; S.me = r; S.view = "orders"; S.filter = r.role === "owner" ? "new" : "approved"; try { await loadCatalog() } catch (e) {} render(); return }
     renderClaim();
   } catch (e) { $("#app").innerHTML = errBox(e.status === 401 ? "Сессия устарела. Закройте и снова откройте приложение." : "Не удалось загрузить данные.") }
