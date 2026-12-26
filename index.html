@@ -89,6 +89,8 @@ textarea.inp{height:auto;padding:12px 14px;resize:none}
 .pk .ck{flex:0 0 28px;height:28px;border-radius:50%;border:2px solid #B9C0CC;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .pk.ok .ck{background:#1F6B44;border-color:#1F6B44}.pk.part .ck{background:var(--wait);border-color:var(--wait);color:#fff;font-size:12px;font-weight:700}
 .pk.ok .pn{color:var(--muted);text-decoration:line-through}.pk .pq{font-weight:700;white-space:nowrap}
+.pktop{position:sticky;top:var(--tgtop);z-index:2;background:var(--light);padding:6px 16px 10px;display:flex;flex-direction:column;gap:8px}.pkcap{position:fixed;top:0;left:0;right:0;height:var(--tgtop);background:var(--light);z-index:2}
+.pkh{display:flex;justify-content:space-between;align-items:baseline;padding:16px 2px 8px;font-weight:700;font-size:15px;letter-spacing:.04em}.pkh span{font-size:13px;font-weight:600;letter-spacing:0;color:var(--muted)}.pkh.all span{color:var(--ok)}.brt{display:block;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--navy)}.pk .ps{font-size:14px;font-weight:600}
 .pkbar{height:8px;border-radius:4px;background:var(--light);overflow:hidden}.pkbar>i{display:block;height:100%;background:#1F6B44;transition:width .2s}
 .cart{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;background:#fff;border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:12px 16px;display:flex;flex-direction:column;gap:8px;box-shadow:0 -6px 20px rgba(17,31,50,.08);z-index:4}
 .search{display:flex;align-items:center;gap:8px;height:48px;border-radius:14px;background:#fff;border:1px solid var(--line);padding:0 14px}
@@ -267,19 +269,20 @@ function render() {
   if (S.role === "athlete") {
     if (v === "home") renderHome(); else if (v === "catalog") renderCatalog(); else if (v === "reco") renderReco(); else if (v === "checkout") renderCheckout(); else if (v === "done") renderDone(); else if (v === "profile") renderProfile();
   } else {
-    if (v === "orders") renderOrders(); else if (v === "athletes") renderAthletes(); else if (v === "add") renderAdd(); else if (v === "invite") renderInvite();
+    if (v === "orders") renderOrders(); else if (v === "pick") renderPick(); else if (v === "athletes") renderAthletes(); else if (v === "add") renderAdd(); else if (v === "invite") renderInvite();
   }
   renderNav(); setBack(); window.scrollTo(0, 0);
 }
 function setBack() {
   if (!tg) return;
-  const sub = ["checkout", "reco", "done", "add", "invite"].includes(S.view);
+  const sub = ["checkout", "reco", "done", "add", "invite", "pick"].includes(S.view);
   if (sub) tg.BackButton.show(); else tg.BackButton.hide();
 }
 function onBack() {
   if (closeZoom()) return;
   if (S.view === "checkout" || S.view === "reco") return go("catalog");
   if (S.view === "done") return go("home");
+  if (S.view === "pick") return go("orders");
   if (S.view === "invite" && S.backTo === "orders") return go("orders", { backTo: null });
   if (S.view === "add" && S.edit) return go("invite", { athlete: { id: S.edit.id }, edit: null });
   if (S.view === "add" || S.view === "invite") return go("athletes");
@@ -289,7 +292,7 @@ function renderNav() {
   let tabs;
   if (S.role === "athlete") tabs = S.kind === "store" ? [["home", "box", "Заказы"], ["catalog", "grid", "Каталог"]] : [["home", "box", "Мои заказы"], ["catalog", "grid", "Каталог"], ["profile", "user", "Профиль"]];
   else tabs = [["orders", "inbox", "Заказы"], ["athletes", "users", "Атлеты"]]; // менеджер (Диёр) — «Атлеты» только просмотр
-  if (tabs.length < 2 || ["checkout", "done", "add", "invite"].includes(S.view)) { n.hidden = true; n.style.display = "none"; return }
+  if (tabs.length < 2 || ["checkout", "done", "add", "invite", "pick"].includes(S.view)) { n.hidden = true; n.style.display = "none"; return }
   n.hidden = false; n.style.display = ""; n.style.gridTemplateColumns = `repeat(${tabs.length},1fr)`;
   const badgeN = S.role !== "athlete" && S.counts ? (S.role === "owner" ? S.counts.new + (S.counts.change_requested || 0) : S.counts.approved) : 0;
   n.innerHTML = tabs.map(([v, i, t]) => `<button class="${S.view === v ? "on" : ""}" data-v="${v}" aria-current="${S.view === v ? "page" : "false"}">${ic(i, "currentColor", 22)}<span>${t}</span>${v === "orders" && badgeN ? `<span class="bd">${badgeN}</span>` : ""}</button>`).join("");
@@ -732,59 +735,78 @@ async function changeOrder(o, init = null, initComment = "") {
 const pickDone = (i) => i.picked_qty !== null && i.picked_qty !== undefined && Number(i.picked_qty) >= Number(i.qty);
 const pickMarked = (i) => i.picked_qty !== null && i.picked_qty !== undefined;
 let PICKQ = Promise.resolve();
-function pickList(o) {
-  let onlyLeft = false, open = null;
-  const bg = document.createElement("div"); bg.className = "sheet-bg";
+// Сборка — отдельный экран на весь телефон, как у дилеров (26.12.2026)
+let PICKN = 0; // сколько раз отмечали: ответ сервера, пришедший посреди отметок, не применяем
+const itemBrand = (i) => { const k = String(i.name).indexOf(" · "); return k > 0 ? i.name.slice(0, k) : "" };
+const itemTitle = (i) => { const b = itemBrand(i); return b ? i.name.slice(b.length + 3) : i.name };
+const itemsKey = (o) => o.items.map((i) => `${i.id}:${i.qty}`).sort().join();
+// Состав могли поменять, пока список открыт или лежал в памяти телефона, — сверяем с сервером
+async function pickFresh() {
+  const P = S.pickO; if (!P || S.view !== "pick") return;
+  await PICKQ; const n = PICKN; let r;
+  try { r = await api("s_orders", { filter: "approved" }) } catch (e) { return }
+  if (S.view !== "pick" || S.pickO !== P || n !== PICKN || document.querySelector("#pkgo:disabled")) return;
+  const f = r.orders.find((x) => x.id === P.o.id);
+  if (!f) { alertBox(`Заказ №${P.o.order_no} уже не в сборке — статус изменился.`); return go("orders") }
+  if (itemsKey(f) === itemsKey(P.o)) return;
+  P.o = f; P.open = null; renderPick(); alertBox(`Состав заказа №${f.order_no} изменили — список обновлён. Проверьте товары.`);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pickFresh() });
+function pickList(o) { S.pickO = { o, onlyLeft: false, open: null }; go("pick"); pickFresh() }
+function renderPick() {
+  const P = S.pickO; if (!P) return go("orders");
+  const o = P.o, here = () => S.view === "pick" && S.pickO === P && P.o === o;
+  const draw = () => { if (!here()) return; const y = window.scrollY; renderPick(); window.scrollTo(0, y) };
   const save = async (i, v) => {
-    const old = i.picked_qty; i.picked_qty = v; draw();
+    const old = i.picked_qty; i.picked_qty = v; PICKN++; draw();
     // запросы по очереди: быстрые нажатия не должны прийти на сервер в обратном порядке
     const run = PICKQ.then(() => api("s_pick", { orderId: o.id, itemId: i.id, qty: v })); PICKQ = run.catch(() => {});
     try { await run }
-    catch (e) { i.picked_qty = old; draw(); alertBox(e.code === "state" ? "Заказ уже не в сборке — статус изменился. Обновляю список." : "Отметка не сохранилась — проверьте интернет и нажмите ещё раз."); if (e.code === "state") { bg.remove(); renderOrders() } }
+    catch (e) { i.picked_qty = old; draw(); alertBox(e.code === "state" ? "Заказ уже не в сборке — статус изменился. Обновляю список." : "Отметка не сохранилась. Проверьте интернет и нажмите ещё раз."); if (here()) { if (e.code === "state") go("orders"); else pickFresh() } }
   };
-  const draw = () => {
-    const n = o.items.length, ok = o.items.filter(pickDone).length, marked = o.items.filter(pickMarked).length, short = o.items.filter((i) => pickMarked(i) && !pickDone(i));
-    const list = o.items.map((i, k) => ({ i, k })).filter(({ i }) => !onlyLeft || !pickMarked(i));
-    const scroll = bg.querySelector(".sheet")?.scrollTop || 0;
-    // уже загруженные фото переносим при перерисовке, чтобы не мигали
-    const keep = new Map(); bg.querySelectorAll(".pk img.thumb").forEach((im) => { if (im.complete && im.naturalWidth) keep.set(im.dataset.zoom, im) });
-    bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Сборка заказа" style="max-height:94vh;display:flex;flex-direction:column;padding-top:0;padding-bottom:0">
-      <div style="position:sticky;top:0;background:#fff;z-index:1;padding:16px 0 10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--light)">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="h" style="font-size:22px;margin:0">Сборка №${o.order_no}</h2><button class="link" id="pkx">Закрыть</button></div>
-        <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="num" style="font-size:30px;color:#1F6B44">${ok} / ${n}</span><span class="sm muted">${esc(o.athletes?.name || "")}</span></div>
-        <div class="pkbar"><i style="width:${n ? Math.round(ok / n * 100) : 0}%"></i></div>
-        <div style="display:flex;gap:8px"><button class="chip ${onlyLeft ? "" : "on"}" data-flt="0">Все · ${n}</button><button class="chip ${onlyLeft ? "on" : ""}" data-flt="1">Осталось собрать · ${n - marked}</button></div>
-      </div>
-      <div>${list.length ? list.map(({ i, k }) => { const d = pickDone(i), part = pickMarked(i) && !d;
-        return `<button class="pk ${d ? "ok" : part ? "part" : ""}" data-pk="${k}" aria-pressed="${d}"><span class="ck">${d ? ic("check", "#fff", 16) : part ? i.picked_qty : ""}</span>${thumb(i.product_id, i.name)}<span style="flex:1;min-width:0"><span class="pn" style="display:block;font-size:15px;line-height:1.35">${k + 1}. ${esc(i.name)}</span><span class="sm muted">${esc(i.size)}</span>${part ? `<span class="sm" style="display:block;color:var(--wait);font-weight:600">Собрано ${i.picked_qty} из ${i.qty}</span>` : ""}</span><span class="pq">${i.qty} шт</span></button>
-        ${open === k ? `<div style="display:flex;gap:10px;align-items:center;padding:6px 0 12px 40px"><span class="sm">Сколько есть:</span><div class="step"><button data-sm="${k}" aria-label="Меньше">−</button><input value="${i.picked_qty ?? 0}" readonly aria-label="Собрано"><button data-sp="${k}" aria-label="Больше">+</button></div><button class="btn btn-light" data-sclr="${k}" style="width:auto;padding:8px 12px">Снять</button></div>` : `${!d ? `<div style="padding:0 0 8px 40px"><button class="link sm" data-short="${k}">Не хватает — указать, сколько есть</button></div>` : ""}`}` }).join("") : `<div class="muted" style="padding:20px 0;text-align:center">Всё отмечено 👍</div>`}</div>
-      <div style="position:sticky;bottom:0;background:#fff;padding:12px 0 calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--light)">
-        ${short.length ? `<div class="sm" style="color:var(--wait);font-weight:600">Не хватает: ${short.length} поз.</div>` : ""}
-        ${marked < n ? `<div style="text-align:center;font-weight:700;font-size:16px;padding:10px 0">Осталось отметить: ${n - marked}</div>` : `<button class="btn btn-dark" id="pkgo">${short.length ? (S.role === "owner" ? "Изменить состав и закончить" : "Отправить правку на согласование") : "✅ Заказ собран"}</button>`}
-      </div></div>`;
-    bg.querySelectorAll(".pk img.thumb").forEach((im) => { const old = keep.get(im.dataset.zoom); if (old) im.replaceWith(old) });
-    bg.querySelector(".sheet").scrollTop = scroll;
-    bg.querySelector("#pkx").onclick = () => { bg.remove(); renderOrders() };
-    bg.querySelectorAll("[data-flt]").forEach((b) => b.onclick = () => { onlyLeft = b.dataset.flt === "1"; haptic(); draw() });
-    bg.querySelectorAll("[data-pk]").forEach((b) => b.onclick = () => { const i = o.items[b.dataset.pk]; open = null; haptic(); save(i, pickMarked(i) ? null : i.qty) });
-    bg.querySelectorAll("[data-short]").forEach((b) => b.onclick = () => { const k = Number(b.dataset.short), i = o.items[k]; open = k; haptic(); if (!pickMarked(i)) save(i, Math.max(0, i.qty - 1)); else draw() });
-    bg.querySelectorAll("[data-sm]").forEach((b) => b.onclick = () => { const i = o.items[b.dataset.sm]; if ((i.picked_qty ?? 0) > 0) { haptic(); save(i, (i.picked_qty ?? 0) - 1) } });
-    bg.querySelectorAll("[data-sp]").forEach((b) => b.onclick = () => { const i = o.items[b.dataset.sp]; const v = (i.picked_qty ?? 0) + 1; if (v <= i.qty) { haptic(); if (v === i.qty) open = null; save(i, v) } });
-    bg.querySelectorAll("[data-sclr]").forEach((b) => b.onclick = () => { open = null; haptic(); save(o.items[b.dataset.sclr], null) });
-    const go = bg.querySelector("#pkgo");
-    if (go) go.onclick = async () => {
-      if (short.length) {
-        bg.remove();
-        const init = {}; short.forEach((i) => init[i.id] = Number(i.picked_qty));
-        return changeOrder(o, init, `Нет на складе нужного количества: ${short.map((i) => `${i.name} — есть ${i.picked_qty} из ${i.qty}`).join("; ")}`);
-      }
-      if (!(await confirmBox(`Заказ №${o.order_no} собран полностью: ${n} поз., ${o.items.reduce((a, i) => a + i.qty, 0)} шт?`))) return;
-      go.disabled = true; go.textContent = "Сохраняю…";
-      try { await api("s_pack", { orderId: o.id }); okHaptic(); bg.remove(); renderOrders() }
-      catch (e) { go.disabled = false; draw(); alertBox(e.code === "pick" ? `Не отмечено полностью: ${e.data?.left ?? ""} поз.` : e.code === "state" ? "Статус заказа уже изменился. Обновляю список." : "Не удалось сохранить."); if (e.code === "state") { bg.remove(); renderOrders() } }
-    };
+  const n = o.items.length, ok = o.items.filter(pickDone).length, marked = o.items.filter(pickMarked).length, short = o.items.filter((i) => pickMarked(i) && !pickDone(i));
+  // группами по бренду — как стоит на полках
+  const brs = [...new Set(o.items.map(itemBrand))];
+  const rows = o.items.map((i, k) => ({ i, k, b: itemBrand(i) })).sort((a, b) => brs.indexOf(a.b) - brs.indexOf(b.b) || a.k - b.k);
+  const list = rows.filter(({ i }) => !P.onlyLeft || !pickMarked(i));
+  const head = (b) => { const g = rows.filter((x) => x.b === b), m = g.filter((x) => pickMarked(x.i)).length; return `<div class="pkh ${m === g.length ? "all" : ""}">${esc(b || "Другое")}<span>${m} из ${g.length} поз.</span></div>` };
+  // уже загруженные фото переносим при перерисовке, чтобы не мигали
+  const keep = new Map(); document.querySelectorAll(".pk img.thumb").forEach((im) => { if (im.complete && im.naturalWidth) keep.set(im.dataset.zoom, im) });
+  $("#app").innerHTML = `
+  <div class="pkcap"></div><header class="page-h"><h1 class="h">Сборка №${o.order_no}</h1><p>${esc(o.athletes?.name || "")} · ${dt(o.created_at)}</p></header>
+  <div class="pktop">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="num" style="font-size:32px;color:var(--ok)">${ok} / ${n}</span><span class="sm muted">${n - marked ? `осталось ${n - marked}` : "всё отмечено"}</span></div>
+    <div class="pkbar" style="background:#fff"><i style="width:${n ? Math.round(ok / n * 100) : 0}%"></i></div>
+    <div style="display:flex;gap:8px"><button class="chip ${P.onlyLeft ? "" : "on"}" data-flt="0">Все · ${n}</button><button class="chip ${P.onlyLeft ? "on" : ""}" data-flt="1">Осталось собрать · ${n - marked}</button></div>
+  </div>
+  <main class="wrap" style="padding-bottom:24px"><section class="card" style="padding-top:4px;padding-bottom:4px">
+    ${list.length ? list.map(({ i, k, b }, x) => { const d = pickDone(i), part = pickMarked(i) && !d;
+      return `${!x || list[x - 1].b !== b ? head(b) : ""}<button class="pk ${d ? "ok" : part ? "part" : ""}" data-pk="${k}" aria-pressed="${d}"><span class="ck">${d ? ic("check", "#fff", 16) : part ? i.picked_qty : ""}</span>${thumb(i.product_id, i.name)}<span style="flex:1;min-width:0">${b ? `<span class="brt">${esc(b)}</span>` : ""}<span class="pn" style="display:block;font-size:15px;line-height:1.35">${esc(itemTitle(i))}</span><span class="ps">${esc(i.size)}</span>${part ? `<span class="sm" style="display:block;color:var(--wait);font-weight:600">Собрано ${i.picked_qty} из ${i.qty}</span>` : ""}</span><span class="pq">${i.qty} шт</span></button>
+      ${P.open === k ? `<div style="display:flex;gap:10px;align-items:center;padding:4px 0 12px 40px"><span class="sm">Сколько есть:</span><div class="step"><button data-sm="${k}" aria-label="Меньше">−</button><input value="${i.picked_qty ?? 0}" readonly aria-label="Собрано"><button data-sp="${k}" aria-label="Больше">+</button></div><button class="btn btn-light" data-sclr="${k}" style="width:auto;height:40px;padding:0 12px">Снять</button></div>` : !d ? `<div style="padding:0 0 10px 40px"><button class="link sm" data-short="${k}">Не хватает — указать, сколько есть</button></div>` : ""}` }).join("") : `<div class="muted" style="padding:20px 0;text-align:center">Всё отмечено 👍</div>`}
+  </section>
+  ${short.length ? `<div class="sm" style="color:var(--wait);font-weight:600;padding:0 4px">Не хватает: ${short.length} поз.</div>` : ""}
+  ${marked < n ? `<div style="text-align:center;font-weight:700;font-size:16px;padding:10px 0">Осталось отметить: ${n - marked}</div>` : `<button class="btn btn-dark" id="pkgo">${short.length ? (S.role === "owner" ? "Изменить состав и закончить" : "Отправить правку на согласование") : "✅ Заказ собран"}</button>`}
+  </main>`;
+  document.querySelectorAll(".pk img.thumb").forEach((im) => { const old = keep.get(im.dataset.zoom); if (old) im.replaceWith(old) });
+  const on = (a, f) => document.querySelectorAll(`#app [data-${a}]`).forEach((b) => b.onclick = () => f(b.getAttribute("data-" + a)));
+  on("flt", (v) => { P.onlyLeft = v === "1"; haptic(); draw() });
+  on("pk", (k) => { const i = o.items[k]; P.open = null; haptic(); save(i, pickMarked(i) ? null : i.qty) });
+  on("short", (k) => { const i = o.items[k]; P.open = Number(k); haptic(); if (!pickMarked(i)) save(i, Math.max(0, i.qty - 1)); else draw() });
+  on("sm", (k) => { const i = o.items[k]; if ((i.picked_qty ?? 0) > 0) { haptic(); save(i, (i.picked_qty ?? 0) - 1) } });
+  on("sp", (k) => { const i = o.items[k], v = (i.picked_qty ?? 0) + 1; if (v <= i.qty) { haptic(); if (v === i.qty) P.open = null; save(i, v) } });
+  on("sclr", (k) => { P.open = null; haptic(); save(o.items[k], null) });
+  const btn = $("#pkgo");
+  if (btn) btn.onclick = async () => {
+    if (short.length) {
+      go("orders");
+      const init = {}; short.forEach((i) => init[i.id] = Number(i.picked_qty));
+      return changeOrder(o, init, `Нет на складе нужного количества: ${short.map((i) => `${i.name} — есть ${i.picked_qty} из ${i.qty}`).join("; ")}`);
+    }
+    if (!(await confirmBox(`Заказ №${o.order_no} собран полностью: ${n} поз., ${o.items.reduce((a, i) => a + i.qty, 0)} шт?`)) || !here()) return;
+    btn.disabled = true; btn.textContent = "Сохраняю…";
+    try { await PICKQ; await api("s_pack", { orderId: o.id }); okHaptic(); go("orders") }
+    catch (e) { draw(); alertBox(e.code === "pick" ? `Не отмечено полностью: ${e.data?.left ?? ""} поз.` : e.code === "state" ? "Статус заказа уже изменился. Обновляю список." : "Не удалось сохранить."); if (e.code === "state") go("orders"); else if (e.code === "pick") pickFresh() }
   };
-  document.body.appendChild(bg); draw();
 }
 function pickLine(o) {
   if (o.status !== "approved") return "";
