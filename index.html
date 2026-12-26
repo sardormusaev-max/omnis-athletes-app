@@ -84,8 +84,8 @@ textarea.inp{height:auto;padding:12px 14px;resize:none}
 .sheet{background:#fff;border-radius:22px 22px 0 0;width:100%;max-width:520px;max-height:80vh;overflow:auto;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
 .sheet .opt{display:flex;justify-content:space-between;align-items:center;width:100%;height:48px;border:none;background:none;border-bottom:1px solid var(--light);font-size:15px;font-weight:500;padding:0 4px;text-align:left}
 .sheet .opt.on{color:var(--navy);font-weight:700}
-.pk{display:flex;gap:12px;align-items:flex-start;width:100%;padding:12px 2px;border:none;border-bottom:1px solid var(--light);background:none;text-align:left;font:inherit;color:inherit}
-.pk{align-items:center}.pk .thumb{width:64px;height:64px}.pk.ok .thumb{opacity:.55}
+.pk{display:flex;gap:12px;align-items:flex-start;width:100%;padding:12px 2px;border:none;border-top:1px solid var(--light);background:none;text-align:left;font:inherit;color:inherit}
+.pk:first-child{border-top:none}.pk{align-items:center}.pk .thumb{width:64px;height:64px}.pk.ok .thumb{opacity:.55}
 .pk .ck{flex:0 0 28px;height:28px;border-radius:50%;border:2px solid #B9C0CC;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .pk.ok .ck{background:#1F6B44;border-color:#1F6B44}.pk.part .ck{background:var(--wait);border-color:var(--wait);color:#fff;font-size:12px;font-weight:700}
 .pk.ok .pn{color:var(--muted);text-decoration:line-through}.pk .pq{font-weight:700;white-space:nowrap}
@@ -748,7 +748,7 @@ function pickList(o) {
     const scroll = bg.querySelector(".sheet")?.scrollTop || 0;
     // уже загруженные фото переносим при перерисовке, чтобы не мигали
     const keep = new Map(); bg.querySelectorAll(".pk img.thumb").forEach((im) => { if (im.complete && im.naturalWidth) keep.set(im.dataset.zoom, im) });
-    bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Сборка заказа" style="max-height:94vh;display:flex;flex-direction:column;padding-top:0">
+    bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Сборка заказа" style="max-height:94vh;display:flex;flex-direction:column;padding-top:0;padding-bottom:0">
       <div style="position:sticky;top:0;background:#fff;z-index:1;padding:16px 0 10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--light)">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="h" style="font-size:22px;margin:0">Сборка №${o.order_no}</h2><button class="link" id="pkx">Закрыть</button></div>
         <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="num" style="font-size:30px;color:#1F6B44">${ok} / ${n}</span><span class="sm muted">${esc(o.athletes?.name || "")}</span></div>
@@ -758,7 +758,7 @@ function pickList(o) {
       <div>${list.length ? list.map(({ i, k }) => { const d = pickDone(i), part = pickMarked(i) && !d;
         return `<button class="pk ${d ? "ok" : part ? "part" : ""}" data-pk="${k}" aria-pressed="${d}"><span class="ck">${d ? ic("check", "#fff", 16) : part ? i.picked_qty : ""}</span>${thumb(i.product_id, i.name)}<span style="flex:1;min-width:0"><span class="pn" style="display:block;font-size:15px;line-height:1.35">${k + 1}. ${esc(i.name)}</span><span class="sm muted">${esc(i.size)}</span>${part ? `<span class="sm" style="display:block;color:var(--wait);font-weight:600">Собрано ${i.picked_qty} из ${i.qty}</span>` : ""}</span><span class="pq">${i.qty} шт</span></button>
         ${open === k ? `<div style="display:flex;gap:10px;align-items:center;padding:6px 0 12px 40px"><span class="sm">Сколько есть:</span><div class="step"><button data-sm="${k}" aria-label="Меньше">−</button><input value="${i.picked_qty ?? 0}" readonly aria-label="Собрано"><button data-sp="${k}" aria-label="Больше">+</button></div><button class="btn btn-light" data-sclr="${k}" style="width:auto;padding:8px 12px">Снять</button></div>` : `${!d ? `<div style="padding:0 0 8px 40px"><button class="link sm" data-short="${k}">Не хватает — указать, сколько есть</button></div>` : ""}`}` }).join("") : `<div class="muted" style="padding:20px 0;text-align:center">Всё отмечено 👍</div>`}</div>
-      <div style="position:sticky;bottom:0;background:#fff;padding:12px 0 4px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--light)">
+      <div style="position:sticky;bottom:0;background:#fff;padding:12px 0 calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--light)">
         ${short.length ? `<div class="sm" style="color:var(--wait);font-weight:600">Не хватает: ${short.length} поз.</div>` : ""}
         ${marked < n ? `<div style="text-align:center;font-weight:700;font-size:16px;padding:10px 0">Осталось отметить: ${n - marked}</div>` : `<button class="btn btn-dark" id="pkgo">${short.length ? (S.role === "owner" ? "Изменить состав и закончить" : "Отправить правку на согласование") : "✅ Заказ собран"}</button>`}
       </div></div>`;
