@@ -85,6 +85,7 @@ textarea.inp{height:auto;padding:12px 14px;resize:none}
 .sheet .opt{display:flex;justify-content:space-between;align-items:center;width:100%;height:48px;border:none;background:none;border-bottom:1px solid var(--light);font-size:15px;font-weight:500;padding:0 4px;text-align:left}
 .sheet .opt.on{color:var(--navy);font-weight:700}
 .pk{display:flex;gap:12px;align-items:flex-start;width:100%;padding:12px 2px;border:none;border-bottom:1px solid var(--light);background:none;text-align:left;font:inherit;color:inherit}
+.pk{align-items:center}.pk .thumb{width:64px;height:64px}.pk.ok .thumb{opacity:.55}
 .pk .ck{flex:0 0 28px;height:28px;border-radius:50%;border:2px solid #B9C0CC;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .pk.ok .ck{background:#1F6B44;border-color:#1F6B44}.pk.part .ck{background:var(--wait);border-color:var(--wait);color:#fff;font-size:12px;font-weight:700}
 .pk.ok .pn{color:var(--muted);text-decoration:line-through}.pk .pq{font-weight:700;white-space:nowrap}
@@ -690,7 +691,7 @@ async function changeOrder(o, init = null, initComment = "") {
     bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Изменить состав" style="display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto">
       <h2 class="h" style="font-size:24px;margin:0">Заказ №${o.order_no} · изменить состав</h2>
       <div class="sm muted">${esc(o.athletes?.name || "")}${owner ? " · изменение применится сразу" : " · уйдёт на согласование Сардору и Кямрану"}</div>
-      <div>${o.items.map(row).join("")}${add.map((a, k) => `<div class="item" style="align-items:center;padding:8px 0"><div style="min-width:0"><div class="n" style="font-size:13px">${esc(a.name)}</div><div class="d">${esc(a.size)} · <b style="color:var(--wait)">добавлено</b></div></div><div style="display:flex;gap:6px;align-items:center">${step(k, a.qty, "a")}<button class="add" data-ax="${k}" aria-label="Убрать">${ic("x", "#8C1D18")}</button></div></div>`).join("")}</div>
+      <div>${o.items.map(row).join("")}${add.map((a, k) => `<div class="item" style="align-items:center;padding:8px 0"><div style="display:flex;gap:8px;align-items:center;min-width:0">${thumb(a.product_id, a.name, "thumb sm")}<div style="min-width:0"><div class="n" style="font-size:13px">${esc(a.name)}</div><div class="d">${esc(a.size)} · <b style="color:var(--wait)">добавлено</b></div></div></div><div style="display:flex;gap:6px;align-items:center">${step(k, a.qty, "a")}<button class="add" data-ax="${k}" aria-label="Убрать">${ic("x", "#8C1D18")}</button></div></div>`).join("")}</div>
       <div class="field"><label for="csrch">Добавить товар</label><input class="inp" id="csrch" placeholder="Название, от 2 букв" value="${esc(search)}" autocomplete="off"></div>
       ${found.map((p) => `<button class="btn btn-light" data-addp="${p.id}" style="text-align:left;justify-content:flex-start">+ ${esc(p.brand)} · ${esc(p.name)} · ${esc(p.size)}${p.stock !== null && p.stock !== undefined ? ` <span class="muted">· на складе ${p.stock}</span>` : ""}</button>`).join("")}
       ${left ? "" : `<div class="sm" style="background:var(--badbg);color:var(--bad);border-radius:12px;padding:10px 12px">Нельзя убрать все позиции.</div>`}
@@ -745,6 +746,8 @@ function pickList(o) {
     const n = o.items.length, ok = o.items.filter(pickDone).length, marked = o.items.filter(pickMarked).length, short = o.items.filter((i) => pickMarked(i) && !pickDone(i));
     const list = o.items.map((i, k) => ({ i, k })).filter(({ i }) => !onlyLeft || !pickMarked(i));
     const scroll = bg.querySelector(".sheet")?.scrollTop || 0;
+    // уже загруженные фото переносим при перерисовке, чтобы не мигали
+    const keep = new Map(); bg.querySelectorAll(".pk img.thumb").forEach((im) => { if (im.complete && im.naturalWidth) keep.set(im.dataset.zoom, im) });
     bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Сборка заказа" style="max-height:94vh;display:flex;flex-direction:column;padding-top:0">
       <div style="position:sticky;top:0;background:#fff;z-index:1;padding:16px 0 10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--light)">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="h" style="font-size:22px;margin:0">Сборка №${o.order_no}</h2><button class="link" id="pkx">Закрыть</button></div>
@@ -753,12 +756,13 @@ function pickList(o) {
         <div style="display:flex;gap:8px"><button class="chip ${onlyLeft ? "" : "on"}" data-flt="0">Все · ${n}</button><button class="chip ${onlyLeft ? "on" : ""}" data-flt="1">Осталось собрать · ${n - marked}</button></div>
       </div>
       <div>${list.length ? list.map(({ i, k }) => { const d = pickDone(i), part = pickMarked(i) && !d;
-        return `<button class="pk ${d ? "ok" : part ? "part" : ""}" data-pk="${k}" aria-pressed="${d}"><span class="ck">${d ? ic("check", "#fff", 16) : part ? i.picked_qty : ""}</span><span style="flex:1;min-width:0"><span class="pn" style="display:block;font-size:15px;line-height:1.35">${k + 1}. ${esc(i.name)}</span><span class="sm muted">${esc(i.size)}</span>${part ? `<span class="sm" style="display:block;color:var(--wait);font-weight:600">Собрано ${i.picked_qty} из ${i.qty}</span>` : ""}</span><span class="pq">${i.qty} шт</span></button>
+        return `<button class="pk ${d ? "ok" : part ? "part" : ""}" data-pk="${k}" aria-pressed="${d}"><span class="ck">${d ? ic("check", "#fff", 16) : part ? i.picked_qty : ""}</span>${thumb(i.product_id, i.name)}<span style="flex:1;min-width:0"><span class="pn" style="display:block;font-size:15px;line-height:1.35">${k + 1}. ${esc(i.name)}</span><span class="sm muted">${esc(i.size)}</span>${part ? `<span class="sm" style="display:block;color:var(--wait);font-weight:600">Собрано ${i.picked_qty} из ${i.qty}</span>` : ""}</span><span class="pq">${i.qty} шт</span></button>
         ${open === k ? `<div style="display:flex;gap:10px;align-items:center;padding:6px 0 12px 40px"><span class="sm">Сколько есть:</span><div class="step"><button data-sm="${k}" aria-label="Меньше">−</button><input value="${i.picked_qty ?? 0}" readonly aria-label="Собрано"><button data-sp="${k}" aria-label="Больше">+</button></div><button class="btn btn-light" data-sclr="${k}" style="width:auto;padding:8px 12px">Снять</button></div>` : `${!d ? `<div style="padding:0 0 8px 40px"><button class="link sm" data-short="${k}">Не хватает — указать, сколько есть</button></div>` : ""}`}` }).join("") : `<div class="muted" style="padding:20px 0;text-align:center">Всё отмечено 👍</div>`}</div>
       <div style="position:sticky;bottom:0;background:#fff;padding:12px 0 4px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--light)">
         ${short.length ? `<div class="sm" style="color:var(--wait);font-weight:600">Не хватает: ${short.length} поз.</div>` : ""}
         ${marked < n ? `<div style="text-align:center;font-weight:700;font-size:16px;padding:10px 0">Осталось отметить: ${n - marked}</div>` : `<button class="btn btn-dark" id="pkgo">${short.length ? (S.role === "owner" ? "Изменить состав и закончить" : "Отправить правку на согласование") : "✅ Заказ собран"}</button>`}
       </div></div>`;
+    bg.querySelectorAll(".pk img.thumb").forEach((im) => { const old = keep.get(im.dataset.zoom); if (old) im.replaceWith(old) });
     bg.querySelector(".sheet").scrollTop = scroll;
     bg.querySelector("#pkx").onclick = () => { bg.remove(); renderOrders() };
     bg.querySelectorAll("[data-flt]").forEach((b) => b.onclick = () => { onlyLeft = b.dataset.flt === "1"; haptic(); draw() });
